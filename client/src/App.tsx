@@ -100,7 +100,7 @@ function AppContent() {
     return () => {
       window.removeEventListener('sendAgentMessage', handleSendMessage as EventListener);
     };
-  }, [daoId]);
+  }, []);
 
   // Handle resize
   useEffect(() => {

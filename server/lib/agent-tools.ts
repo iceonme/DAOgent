@@ -16,12 +16,29 @@ toolRegistry.register({
     },
     category: "wallet",
   },
-  handler: async () => {
+  handler: async (params: { daoId: string }) => {
     const wallet = ethers.Wallet.createRandom();
-    
+
+    // Update DAO with agent wallet info
+    await storage.updateDao(params.daoId, {
+      agentWalletAddress: wallet.address,
+      agentPrivateKey: wallet.privateKey,
+      setupStep: 1,
+    });
+
     agentEvents.emit("tool_executed", {
       tool: "create_agent_wallet",
       result: { address: wallet.address },
+    });
+
+    // Broadcast workflow update
+    agentEvents.emit("system_notification", {
+      daoId: params.daoId,
+      event: {
+        type: "workflow_updated",
+        title: "Agent 钱包已创建",
+        description: `钱包地址: ${wallet.address}`,
+      },
     });
 
     return {
@@ -58,7 +75,7 @@ toolRegistry.register({
     },
     category: "multisig",
   },
-  handler: async (params: { owners: string[]; threshold?: number; network?: string }) => {
+  handler: async (params: { owners: string[]; threshold?: number; network?: string; daoId: string }) => {
     const { owners, threshold = 2, network = "base-sepolia" } = params;
 
     // Validate owners
@@ -70,9 +87,28 @@ toolRegistry.register({
     // For now, we'll return a mock Safe address
     const mockSafeAddress = `0x${ethers.hexlify(ethers.randomBytes(20)).slice(2)}`;
 
+    // Update DAO with safe info
+    await storage.updateDao(params.daoId, {
+      safeAddress: mockSafeAddress,
+      safeOwners: owners,
+      safeThreshold: threshold,
+      network: network,
+      setupStep: 2,
+    });
+
     agentEvents.emit("tool_executed", {
       tool: "create_safe_multisig",
       result: { safeAddress: mockSafeAddress, owners, threshold },
+    });
+
+    // Broadcast workflow update
+    agentEvents.emit("system_notification", {
+      daoId: params.daoId,
+      event: {
+        type: "workflow_updated",
+        title: "Safe Multisig 已创建",
+        description: `Safe 地址: ${mockSafeAddress}`,
+      },
     });
 
     return {
@@ -114,16 +150,34 @@ toolRegistry.register({
     },
     category: "token",
   },
-  handler: async (params: { name: string; symbol: string; totalSupply: string; safeAddress: string }) => {
+  handler: async (params: { name: string; symbol: string; totalSupply: string; safeAddress: string; daoId: string }) => {
     const { name, symbol, totalSupply, safeAddress } = params;
 
     // In production, this would deploy an actual token contract with UUPS proxy
     const mockTokenAddress = `0x${ethers.hexlify(ethers.randomBytes(20)).slice(2)}`;
     const halfSupply = BigInt(totalSupply) / 2n;
 
+    // Update DAO with token info
+    await storage.updateDao(params.daoId, {
+      tokenName: name,
+      tokenSymbol: symbol,
+      tokenAddress: mockTokenAddress,
+      setupStep: 3,
+    });
+
     agentEvents.emit("tool_executed", {
       tool: "deploy_dao_token",
       result: { tokenAddress: mockTokenAddress, name, symbol },
+    });
+
+    // Broadcast workflow update
+    agentEvents.emit("system_notification", {
+      daoId: params.daoId,
+      event: {
+        type: "workflow_updated",
+        title: "DAO Token 已部署",
+        description: `Token ${symbol} 地址: ${mockTokenAddress}`,
+      },
     });
 
     return {
@@ -192,6 +246,16 @@ toolRegistry.register({
       daoId,
     });
 
+    // Broadcast workflow update
+    agentEvents.emit("system_notification", {
+      daoId: params.daoId,
+      event: {
+        type: "transaction_created",
+        title: "Transfer Proposal Created",
+        description: `Transaction ID: ${tx.id}`,
+      },
+    });
+
     return {
       transactionId: tx.id,
       to,
@@ -222,9 +286,14 @@ toolRegistry.register({
   },
   handler: async (params: { daoId: string }) => {
     const dao = await storage.getDao(params.daoId);
-    
+
     if (!dao) {
       throw new Error(`DAO not found: ${params.daoId}`);
+    }
+
+    // Update DAO status to reflect initialization if all steps are complete
+    if (dao.setupStep === 3 && !dao.isInitialized) {
+      await storage.updateDao(params.daoId, { isInitialized: true });
     }
 
     return {

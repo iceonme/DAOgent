@@ -1,5 +1,5 @@
 import { Wallet, Users, FileText, TrendingUp } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { SetupWizard } from "@/components/dao/setup-wizard";
@@ -14,10 +14,11 @@ export default function Dashboard() {
   const { toast } = useToast();
   const daoId = localStorage.getItem("daoId");
 
-  // Fetch DAO data
+  // Fetch DAO data with polling to get updates
   const { data: dao, isLoading: isDaoLoading } = useQuery({
     queryKey: ["/api/dao", daoId],
     enabled: !!daoId,
+    refetchInterval: 3000, // Poll every 3 seconds to get updates
   });
 
   // Fetch recent events
