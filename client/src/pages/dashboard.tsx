@@ -41,11 +41,11 @@ export default function Dashboard() {
         daoId,
         message: "请创建Agent钱包",
       });
-      
+
       // Invalidate queries to refresh data
       queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
       queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
-      
+
       toast({ 
         title: "已发送请求", 
         description: "Agent正在为您创建钱包，请在右侧聊天界面查看进度" 
@@ -67,10 +67,10 @@ export default function Dashboard() {
         daoId,
         message: "请创建Safe多签钱包，部署在Base Sepolia链上。请询问我提供2个以太坊地址作为多签所有者。",
       });
-      
+
       queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
       queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
-      
+
       toast({ 
         title: "已发送请求", 
         description: "Agent会询问您提供多签地址，请在右侧聊天界面输入" 
@@ -92,10 +92,10 @@ export default function Dashboard() {
         daoId,
         message: "请在Base Sepolia链上部署DAO代币，名称为DAO Token，符号为DAO，总供应量为100万，并将50%转入Safe金库",
       });
-      
+
       queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
       queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
-      
+
       toast({ 
         title: "已发送请求", 
         description: "Agent正在为您部署代币，请在右侧聊天界面查看进度" 
@@ -110,23 +110,23 @@ export default function Dashboard() {
       number: 1,
       title: "创建 Agent 钱包",
       description: "为AI Agent生成一个安全的以太坊钱包",
-      status: currentStep >= 1 ? "completed" as const : currentStep === 0 ? "in_progress" as const : "pending" as const,
+      status: currentStep >= 1 ? "completed" as const : "pending" as const,
       action: currentStep === 0 ? handleCreateWallet : undefined,
       actionLabel: "发送请求给Agent",
     },
     {
       number: 2,
       title: "设置 Safe 多签钱包",
-      description: "配置多签钱包（2个用户 + Agent，阈值：2），部署在 Base Sepolia 链上",
-      status: currentStep >= 2 ? "completed" as const : currentStep === 1 ? "in_progress" as const : "pending" as const,
+      description: "配置多签钱包(2个用户 + Agent,阈值:2),部署在 Base Sepolia 链上",
+      status: currentStep >= 2 ? "completed" as const : "pending" as const,
       action: currentStep === 1 ? handleSetupMultisig : undefined,
       actionLabel: "发送请求给Agent",
     },
     {
       number: 3,
       title: "部署 DAO 代币",
-      description: "在 Base Sepolia 上发行DAO代币（UUPS代理），将50%转入金库",
-      status: currentStep >= 3 ? "completed" as const : currentStep === 2 ? "in_progress" as const : "pending" as const,
+      description: "在 Base Sepolia 上发行DAO代币(UUPS代理),将50%转入金库",
+      status: currentStep >= 3 ? "completed" as const : "pending" as const,
       action: currentStep === 2 ? handleDeployToken : undefined,
       actionLabel: "发送请求给Agent",
     },
