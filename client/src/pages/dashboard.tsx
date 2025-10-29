@@ -34,15 +34,25 @@ export default function Dashboard() {
   const isInitialized = dao?.isInitialized || false;
   const currentStep = dao?.setupStep || 0;
 
+  const [isCreatingWallet, setIsCreatingWallet] = useState(false);
+  const [isCreatingSafe, setIsCreatingSafe] = useState(false);
+  const [isDeployingToken, setIsDeployingToken] = useState(false);
+
   const handleCreateWallet = async () => {
+    if (isCreatingWallet) return;
+    
     try {
-      // Send message to Agent to create wallet
-      const result = await apiRequest("POST", "/api/chat/message", {
+      setIsCreatingWallet(true);
+      const message = "请创建Agent钱包";
+      
+      // Immediately trigger message display via mutation
+      window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
+      
+      await apiRequest("POST", "/api/chat/message", {
         daoId,
-        message: "请创建Agent钱包",
+        message,
       });
 
-      // Invalidate queries to refresh data
       queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
       queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
 
@@ -52,20 +62,28 @@ export default function Dashboard() {
       });
     } catch (error: any) {
       toast({ title: "错误", description: error.message, variant: "destructive" });
+    } finally {
+      setIsCreatingWallet(false);
     }
   };
 
   const handleSetupMultisig = async () => {
+    if (isCreatingSafe) return;
+    
     try {
       if (!dao?.agentWalletAddress) {
         toast({ title: "错误", description: "必须先创建Agent钱包", variant: "destructive" });
         return;
       }
 
-      // Send message to Agent to setup multisig
-      const result = await apiRequest("POST", "/api/chat/message", {
+      setIsCreatingSafe(true);
+      const message = "请创建Safe多签钱包，部署在Base Sepolia链上。请询问我提供2个以太坊地址作为多签所有者。";
+      
+      window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
+
+      await apiRequest("POST", "/api/chat/message", {
         daoId,
-        message: "请创建Safe多签钱包，部署在Base Sepolia链上。请询问我提供2个以太坊地址作为多签所有者。",
+        message,
       });
 
       queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
@@ -77,20 +95,28 @@ export default function Dashboard() {
       });
     } catch (error: any) {
       toast({ title: "错误", description: error.message, variant: "destructive" });
+    } finally {
+      setIsCreatingSafe(false);
     }
   };
 
   const handleDeployToken = async () => {
+    if (isDeployingToken) return;
+    
     try {
       if (!dao?.safeAddress) {
         toast({ title: "错误", description: "必须先设置Safe多签钱包", variant: "destructive" });
         return;
       }
 
-      // Send message to Agent to deploy token
-      const result = await apiRequest("POST", "/api/chat/message", {
+      setIsDeployingToken(true);
+      const message = "请在Base Sepolia链上部署DAO代币，名称为DAO Token，符号为DAO，总供应量为100万，并将50%转入Safe金库";
+      
+      window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
+
+      await apiRequest("POST", "/api/chat/message", {
         daoId,
-        message: "请在Base Sepolia链上部署DAO代币，名称为DAO Token，符号为DAO，总供应量为100万，并将50%转入Safe金库",
+        message,
       });
 
       queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
@@ -102,6 +128,8 @@ export default function Dashboard() {
       });
     } catch (error: any) {
       toast({ title: "错误", description: error.message, variant: "destructive" });
+    } finally {
+      setIsDeployingToken(false);
     }
   };
 
@@ -112,7 +140,8 @@ export default function Dashboard() {
       description: "为AI Agent生成一个安全的以太坊钱包",
       status: currentStep >= 1 ? "completed" as const : "pending" as const,
       action: currentStep === 0 ? handleCreateWallet : undefined,
-      actionLabel: "发送请求给Agent",
+      actionLabel: isCreatingWallet ? "处理中..." : "发送请求给Agent",
+      disabled: isCreatingWallet,
     },
     {
       number: 2,
@@ -120,7 +149,8 @@ export default function Dashboard() {
       description: "配置多签钱包(2个用户 + Agent,阈值:2),部署在 Base Sepolia 链上",
       status: currentStep >= 2 ? "completed" as const : "pending" as const,
       action: currentStep === 1 ? handleSetupMultisig : undefined,
-      actionLabel: "发送请求给Agent",
+      actionLabel: isCreatingSafe ? "处理中..." : "发送请求给Agent",
+      disabled: isCreatingSafe,
     },
     {
       number: 3,
@@ -128,7 +158,8 @@ export default function Dashboard() {
       description: "在 Base Sepolia 上发行DAO代币(UUPS代理),将50%转入金库",
       status: currentStep >= 3 ? "completed" as const : "pending" as const,
       action: currentStep === 2 ? handleDeployToken : undefined,
-      actionLabel: "发送请求给Agent",
+      actionLabel: isDeployingToken ? "处理中..." : "发送请求给Agent",
+      disabled: isDeployingToken,
     },
   ];
 

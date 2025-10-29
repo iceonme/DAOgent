@@ -85,43 +85,90 @@ function AppContent() {
     }
   }, [chatHistory]);
 
-  // Send message mutation
+  // Listen for custom event from dashboard
+  useEffect(() => {
+    const handleSendMessage = (e: CustomEvent) => {
+      const { message } = e.detail;
+      handleSendMessage(message);
+    };
+    
+    window.addEventListener('sendAgentMessage', handleSendMessage as EventListener);
+    return () => {
+      window.removeEventListener('sendAgentMessage', handleSendMessage as EventListener);
+    };
+  }, [daoId]);
+
+  // Send message with streaming support
   const sendMessageMutation = useMutation({
     mutationFn: async (message: string) => {
-      return await apiRequest("POST", "/api/chat/message", {
-        daoId,
-        message,
+      // Use EventSource for streaming
+      return new Promise((resolve, reject) => {
+        const eventSource = new EventSource(
+          `/api/chat/stream?daoId=${daoId}&message=${encodeURIComponent(message)}`
+        );
+        
+        let fullResponse = "";
+        const assistantMessageId = `agent-${Date.now()}`;
+        
+        eventSource.onmessage = (event) => {
+          const data = JSON.parse(event.data);
+          
+          if (data.done) {
+            eventSource.close();
+            resolve({ response: fullResponse });
+            return;
+          }
+          
+          if (data.content) {
+            fullResponse += data.content;
+            
+            // Update or add assistant message
+            setMessages(prev => {
+              const existingIndex = prev.findIndex(m => m.id === assistantMessageId);
+              const assistantMessage = {
+                id: assistantMessageId,
+                role: "assistant" as const,
+                content: fullResponse,
+                timestamp: new Date().toISOString(),
+              };
+              
+              if (existingIndex >= 0) {
+                const updated = [...prev];
+                updated[existingIndex] = assistantMessage;
+                return updated;
+              } else {
+                return [...prev, assistantMessage];
+              }
+            });
+          }
+        };
+        
+        eventSource.onerror = (error) => {
+          eventSource.close();
+          reject(new Error("Stream connection failed"));
+        };
       });
     },
     onMutate: (message: string) => {
       setAgentStatus("processing");
       // Optimistically add user message
       const userMessage = {
-        id: `temp-${Date.now()}`,
+        id: `user-${Date.now()}`,
         role: "user" as const,
         content: message,
         timestamp: new Date().toISOString(),
       };
       setMessages(prev => [...prev, userMessage]);
     },
-    onSuccess: (data) => {
+    onSuccess: () => {
       setAgentStatus("online");
-      // Add agent response
-      const agentMessage = {
-        id: `agent-${Date.now()}`,
-        role: "assistant" as const,
-        content: data.response,
-        timestamp: new Date().toISOString(),
-      };
-      setMessages(prev => [...prev, agentMessage]);
-      // Invalidate chat history
       queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
     },
     onError: (error: any) => {
       setAgentStatus("online");
       toast({
-        title: "Error",
-        description: error.message || "Failed to send message",
+        title: "错误",
+        description: error.message || "发送消息失败",
         variant: "destructive",
       });
     },

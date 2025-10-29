@@ -11,6 +11,7 @@ interface SetupStep {
   status: "pending" | "in_progress" | "completed" | "failed";
   action?: () => void;
   actionLabel?: string;
+  disabled?: boolean;
 }
 
 interface SetupWizardProps {
@@ -89,12 +90,12 @@ export function SetupWizard({ steps, currentStep, className }: SetupWizardProps)
                 </div>
 
                 {/* Action Button */}
-                {step.action && !isCompleted && (
+                {step.action && (
                   <Button
                     size="sm"
                     onClick={step.action}
                     className="mt-3"
-                    disabled={isInProgress || (!isActive && step.number !== currentStep + 1)}
+                    disabled={isInProgress || (!isActive && step.number !== currentStep + 1) || step.disabled}
                     data-testid={`button-step-${step.number}-action`}
                   >
                     {isInProgress ? (

@@ -172,4 +172,133 @@ IMPORTANT INSTRUCTIONS:
   }
 }
 
+async processMessageStream(daoId: string, userMessage: string, onChunk: (chunk: string) => void): Promise<void> {
+    // Get chat history
+    const history = await storage.getChatHistory(daoId);
+
+    // Prepare messages for OpenAI
+    const messages: any[] = [
+      { role: "system", content: await this.getSystemPrompt(daoId) },
+      ...history.map(msg => ({
+        role: msg.role,
+        content: msg.content,
+      })),
+      { role: "user", content: userMessage },
+    ];
+
+    // Get tool definitions
+    const tools = toolRegistry.getDefinitions().map(def => ({
+      type: "function" as const,
+      function: {
+        name: def.name,
+        description: def.description,
+        parameters: def.parameters,
+      },
+    }));
+
+    // Call OpenAI with streaming
+    const stream = await openai.chat.completions.create({
+      model: DEFAULT_MODEL,
+      messages,
+      tools: tools.length > 0 ? tools : undefined,
+      tool_choice: "auto",
+      max_completion_tokens: 8192,
+      stream: true,
+    });
+
+    let fullContent = "";
+    let toolCalls: any[] = [];
+
+    for await (const chunk of stream) {
+      const delta = chunk.choices[0]?.delta;
+      
+      if (delta?.content) {
+        fullContent += delta.content;
+        onChunk(delta.content);
+      }
+      
+      if (delta?.tool_calls) {
+        toolCalls.push(...delta.tool_calls);
+      }
+    }
+
+    // Handle tool calls if any
+    if (toolCalls.length > 0) {
+      const toolResults: any[] = [];
+
+      for (const toolCall of toolCalls) {
+        if (!toolCall.function) continue;
+        
+        const toolName = toolCall.function.name;
+        const toolArgs = JSON.parse(toolCall.function.arguments || "{}");
+
+        try {
+          const result = await toolRegistry.execute(toolName, toolArgs);
+          toolResults.push({
+            tool_call_id: toolCall.id,
+            role: "tool",
+            name: toolName,
+            content: JSON.stringify(result),
+          });
+
+          agentEvents.emit("tool_executed", {
+            tool: toolName,
+            params: toolArgs,
+            result,
+          });
+        } catch (error: any) {
+          toolResults.push({
+            tool_call_id: toolCall.id,
+            role: "tool",
+            name: toolName,
+            content: JSON.stringify({ error: error.message }),
+          });
+        }
+      }
+
+      // Get final response with tool results
+      const finalStream = await openai.chat.completions.create({
+        model: DEFAULT_MODEL,
+        messages: [
+          ...messages,
+          { role: "assistant", content: fullContent || null, tool_calls: toolCalls },
+          ...toolResults,
+        ],
+        max_completion_tokens: 8192,
+        stream: true,
+      });
+
+      let finalContent = "";
+      for await (const chunk of finalStream) {
+        const delta = chunk.choices[0]?.delta;
+        if (delta?.content) {
+          finalContent += delta.content;
+          onChunk(delta.content);
+        }
+      }
+
+      // Save assistant message
+      await storage.createChatMessage({
+        daoId,
+        role: "assistant",
+        content: finalContent,
+        toolCalls: toolCalls.map(tc => ({
+          name: tc.function.name,
+          arguments: tc.function.arguments,
+        })),
+        metadata: undefined,
+      });
+    } else {
+      // No tool calls, save the response
+      await storage.createChatMessage({
+        daoId,
+        role: "assistant",
+        content: fullContent,
+        toolCalls: undefined,
+        metadata: undefined,
+      });
+    }
+  }
+}
+
 export const agentService = new AgentService();

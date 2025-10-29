@@ -280,7 +280,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ========== Agent Chat APIs ==========
 
-  // Send message to agent
+  // Send message to agent (streaming)
+  app.get("/api/chat/stream", async (req, res) => {
+    try {
+      const { daoId, message } = req.query;
+
+      if (!daoId || !message) {
+        return res.status(400).json({ error: "daoId and message are required" });
+      }
+
+      // Set up SSE
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+
+      // Save user message
+      await storage.createChatMessage({
+        daoId: daoId as string,
+        role: "user",
+        content: message as string,
+        toolCalls: undefined,
+        metadata: undefined,
+      });
+
+      // Process message with streaming
+      await agentService.processMessageStream(daoId as string, message as string, (chunk: string) => {
+        res.write(`data: ${JSON.stringify({ content: chunk })}\n\n`);
+      });
+
+      // Send done signal
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
+
+      // Broadcast completion
+      broadcastToDao(daoId as string, {
+        type: 'agent_message_complete',
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error: any) {
+      console.error("Error streaming agent message:", error);
+      res.write(`data: ${JSON.stringify({ error: error.message })}\n\n`);
+      res.end();
+    }
+  });
+
+  // Send message to agent (non-streaming fallback)
   app.post("/api/chat/message", async (req, res) => {
     try {
       const { daoId, message } = req.body;
