@@ -1,55 +1,177 @@
 import { Wallet, Users, FileText, TrendingUp } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { SetupWizard } from "@/components/dao/setup-wizard";
 import { EventNotification } from "@/components/events/event-notification";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Dashboard() {
-  const isInitialized = false;
-  const currentStep = 1;
+  const { toast } = useToast();
+  const daoId = localStorage.getItem("daoId");
+
+  // Fetch DAO data
+  const { data: dao, isLoading: isDaoLoading } = useQuery({
+    queryKey: ["/api/dao", daoId],
+    enabled: !!daoId,
+  });
+
+  // Fetch recent events
+  const { data: events = [] } = useQuery({
+    queryKey: ["/api/events", daoId],
+    enabled: !!daoId,
+  });
+
+  // Fetch pending transactions count
+  const { data: pendingTxs = [] } = useQuery({
+    queryKey: ["/api/multisig/pending", daoId],
+    enabled: !!daoId && dao?.isInitialized,
+  });
+
+  const isInitialized = dao?.isInitialized || false;
+  const currentStep = dao?.setupStep || 0;
+
+  const handleCreateWallet = async () => {
+    try {
+      toast({ title: "Creating wallet...", description: "Generating a secure Ethereum wallet for your Agent" });
+      const result = await apiRequest("POST", "/api/tools/execute", {
+        toolName: "create_agent_wallet",
+        params: {},
+      });
+
+      await apiRequest("POST", `/api/dao/${daoId}/setup-step`, {
+        step: 1,
+        data: {
+          agentWalletAddress: result.result.address,
+          agentPrivateKey: result.result.privateKey,
+        },
+      });
+
+      toast({ title: "Success!", description: "Agent wallet created successfully" });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleSetupMultisig = async () => {
+    try {
+      if (!dao?.agentWalletAddress) {
+        toast({ title: "Error", description: "Agent wallet must be created first", variant: "destructive" });
+        return;
+      }
+
+      toast({ title: "Setting up Safe...", description: "Deploying Safe multisig wallet" });
+      
+      // Mock user addresses for demo
+      const userAddress1 = "0x1111111111111111111111111111111111111111";
+      const userAddress2 = "0x2222222222222222222222222222222222222222";
+      
+      const result = await apiRequest("POST", "/api/tools/execute", {
+        toolName: "create_safe_multisig",
+        params: {
+          owners: [userAddress1, userAddress2, dao.agentWalletAddress],
+          threshold: 2,
+          network: "sepolia",
+        },
+      });
+
+      await apiRequest("POST", `/api/dao/${daoId}/setup-step`, {
+        step: 2,
+        data: {
+          safeAddress: result.result.safeAddress,
+          safeOwners: result.result.owners,
+          safeThreshold: result.result.threshold,
+        },
+      });
+
+      toast({ title: "Success!", description: "Safe multisig configured successfully" });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleDeployToken = async () => {
+    try {
+      if (!dao?.safeAddress) {
+        toast({ title: "Error", description: "Safe multisig must be set up first", variant: "destructive" });
+        return;
+      }
+
+      toast({ title: "Deploying token...", description: "Creating DAO token with UUPS proxy" });
+      
+      const result = await apiRequest("POST", "/api/tools/execute", {
+        toolName: "deploy_dao_token",
+        params: {
+          name: "DAO Token",
+          symbol: "DAO",
+          totalSupply: "1000000000000000000000000", // 1M tokens
+          safeAddress: dao.safeAddress,
+        },
+      });
+
+      await apiRequest("POST", `/api/dao/${daoId}/setup-step`, {
+        step: 3,
+        data: {
+          tokenAddress: result.result.tokenAddress,
+          tokenName: result.result.name,
+          tokenSymbol: result.result.symbol,
+          tokenTotalSupply: result.result.totalSupply,
+        },
+      });
+
+      toast({ title: "Success!", description: "DAO token deployed successfully" });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  };
 
   const setupSteps = [
     {
       number: 1,
       title: "Create Agent Wallet",
       description: "Generate a secure Ethereum wallet for your AI Agent",
-      status: "completed" as const,
+      status: currentStep >= 1 ? "completed" as const : currentStep === 0 ? "in_progress" as const : "pending" as const,
+      action: currentStep === 0 ? handleCreateWallet : undefined,
+      actionLabel: "Create Wallet",
     },
     {
       number: 2,
       title: "Setup Safe Multisig",
       description: "Configure multi-signature wallet with 2 users + Agent (threshold: 2)",
-      status: "in_progress" as const,
-      action: () => console.log("Setup multisig"),
+      status: currentStep >= 2 ? "completed" as const : currentStep === 1 ? "in_progress" as const : "pending" as const,
+      action: currentStep === 1 ? handleSetupMultisig : undefined,
       actionLabel: "Setup Multisig",
     },
     {
       number: 3,
       title: "Deploy DAO Token",
       description: "Issue DAO token with UUPS proxy, transfer 50% to treasury",
-      status: "pending" as const,
+      status: currentStep >= 3 ? "completed" as const : currentStep === 2 ? "in_progress" as const : "pending" as const,
+      action: currentStep === 2 ? handleDeployToken : undefined,
+      actionLabel: "Deploy Token",
     },
   ];
 
-  const recentEvents = [
-    {
-      id: "1",
-      type: "signature_received",
-      title: "New Signature Received",
-      description: "Alice signed multisig transaction #TX123",
-      severity: "success" as const,
-      timestamp: new Date().toISOString(),
-    },
-    {
-      id: "2",
-      type: "workflow_updated",
-      title: "Workflow Status Changed",
-      description: "Token deployment workflow moved to step 2/3",
-      severity: "info" as const,
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-    },
-  ];
+  const recentEvents = events.slice(0, 3).map((event: any) => ({
+    id: event.id,
+    type: event.type,
+    title: event.title,
+    description: event.description,
+    severity: event.severity,
+    timestamp: event.createdAt,
+  }));
+
+  if (isDaoLoading) {
+    return (
+      <div className="space-y-6 p-6">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-48 w-full" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 p-6">
@@ -76,21 +198,21 @@ export default function Dashboard() {
             />
             <MetricCard
               title="DAO Members"
-              value="12"
+              value={dao?.safeOwners?.length?.toString() || "3"}
               icon={Users}
-              subtitle="3 active today"
+              subtitle={`${dao?.safeThreshold || 2} signature threshold`}
             />
             <MetricCard
               title="Active Proposals"
-              value="3"
+              value={pendingTxs.length.toString()}
               icon={FileText}
-              subtitle="2 awaiting signatures"
+              subtitle={`${pendingTxs.length} awaiting signatures`}
             />
             <MetricCard
               title="Token Price"
               value="$2.45"
               icon={TrendingUp}
-              subtitle="DAO Token"
+              subtitle={dao?.tokenSymbol || "DAO Token"}
               trend={{ value: 8.2, isPositive: true }}
             />
           </div>
@@ -119,9 +241,15 @@ export default function Dashboard() {
 
             <div className="space-y-3">
               <h3 className="text-base font-semibold">Recent Activity</h3>
-              {recentEvents.map(event => (
-                <EventNotification key={event.id} {...event} />
-              ))}
+              {recentEvents.length === 0 ? (
+                <Card className="p-6 text-center text-sm text-muted-foreground">
+                  No recent activity
+                </Card>
+              ) : (
+                recentEvents.map(event => (
+                  <EventNotification key={event.id} {...event} />
+                ))
+              )}
             </div>
           </div>
         </>

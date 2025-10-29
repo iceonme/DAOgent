@@ -1,0 +1,294 @@
+import { ethers } from "ethers";
+import { toolRegistry } from "./tool-registry";
+import { storage } from "../storage";
+import { EventEmitter } from "events";
+
+export const agentEvents = new EventEmitter();
+
+// Tool: Create Agent Wallet
+toolRegistry.register({
+  definition: {
+    name: "create_agent_wallet",
+    description: "Generate a new Ethereum wallet for the AI Agent with a private key and address",
+    parameters: {
+      type: "object",
+      properties: {},
+    },
+    category: "wallet",
+  },
+  handler: async () => {
+    const wallet = ethers.Wallet.createRandom();
+    
+    agentEvents.emit("tool_executed", {
+      tool: "create_agent_wallet",
+      result: { address: wallet.address },
+    });
+
+    return {
+      address: wallet.address,
+      privateKey: wallet.privateKey,
+      message: `Agent wallet created successfully: ${wallet.address}`,
+    };
+  },
+});
+
+// Tool: Create Safe Multisig
+toolRegistry.register({
+  definition: {
+    name: "create_safe_multisig",
+    description: "Deploy a Safe multisig wallet with specified owners and threshold (typically 2 users + Agent, threshold: 2)",
+    parameters: {
+      type: "object",
+      properties: {
+        owners: {
+          type: "array",
+          items: { type: "string" },
+          description: "Array of owner addresses (must include 2 users + Agent)",
+        },
+        threshold: {
+          type: "number",
+          description: "Number of signatures required (default: 2)",
+        },
+        network: {
+          type: "string",
+          description: "Network to deploy on (default: sepolia)",
+        },
+      },
+      required: ["owners"],
+    },
+    category: "multisig",
+  },
+  handler: async (params: { owners: string[]; threshold?: number; network?: string }) => {
+    const { owners, threshold = 2, network = "sepolia" } = params;
+
+    // Validate owners
+    if (owners.length < 3) {
+      throw new Error("At least 3 owners required (2 users + Agent)");
+    }
+
+    // In production, this would deploy a Safe using Safe{Core} SDK
+    // For now, we'll return a mock Safe address
+    const mockSafeAddress = `0x${ethers.hexlify(ethers.randomBytes(20)).slice(2)}`;
+
+    agentEvents.emit("tool_executed", {
+      tool: "create_safe_multisig",
+      result: { safeAddress: mockSafeAddress, owners, threshold },
+    });
+
+    return {
+      safeAddress: mockSafeAddress,
+      owners,
+      threshold,
+      network,
+      message: `Safe multisig created at ${mockSafeAddress} with ${owners.length} owners and threshold ${threshold}`,
+    };
+  },
+});
+
+// Tool: Deploy DAO Token
+toolRegistry.register({
+  definition: {
+    name: "deploy_dao_token",
+    description: "Deploy a DAO token with UUPS proxy pattern and transfer 50% initial supply to Safe treasury",
+    parameters: {
+      type: "object",
+      properties: {
+        name: {
+          type: "string",
+          description: "Token name (e.g., 'DAO Token')",
+        },
+        symbol: {
+          type: "string",
+          description: "Token symbol (e.g., 'DAO')",
+        },
+        totalSupply: {
+          type: "string",
+          description: "Total supply in wei (e.g., '1000000000000000000000000' for 1M tokens)",
+        },
+        safeAddress: {
+          type: "string",
+          description: "Safe multisig address to receive 50% of supply",
+        },
+      },
+      required: ["name", "symbol", "totalSupply", "safeAddress"],
+    },
+    category: "token",
+  },
+  handler: async (params: { name: string; symbol: string; totalSupply: string; safeAddress: string }) => {
+    const { name, symbol, totalSupply, safeAddress } = params;
+
+    // In production, this would deploy an actual token contract with UUPS proxy
+    const mockTokenAddress = `0x${ethers.hexlify(ethers.randomBytes(20)).slice(2)}`;
+    const halfSupply = BigInt(totalSupply) / 2n;
+
+    agentEvents.emit("tool_executed", {
+      tool: "deploy_dao_token",
+      result: { tokenAddress: mockTokenAddress, name, symbol },
+    });
+
+    return {
+      tokenAddress: mockTokenAddress,
+      name,
+      symbol,
+      totalSupply,
+      initialSupplyToSafe: halfSupply.toString(),
+      message: `Token ${symbol} deployed at ${mockTokenAddress}. Transferred ${ethers.formatUnits(halfSupply, 18)} tokens to Safe treasury.`,
+    };
+  },
+});
+
+// Tool: Create Transfer Proposal
+toolRegistry.register({
+  definition: {
+    name: "create_transfer_proposal",
+    description: "Create a multisig transaction proposal for transferring tokens from the Safe treasury",
+    parameters: {
+      type: "object",
+      properties: {
+        daoId: {
+          type: "string",
+          description: "DAO ID",
+        },
+        to: {
+          type: "string",
+          description: "Recipient address",
+        },
+        amount: {
+          type: "string",
+          description: "Amount to transfer in wei",
+        },
+        token: {
+          type: "string",
+          description: "Token address (use '0x0' for ETH)",
+        },
+        description: {
+          type: "string",
+          description: "Description of the transfer",
+        },
+      },
+      required: ["daoId", "to", "amount", "token"],
+    },
+    category: "transfer",
+  },
+  handler: async (params: { daoId: string; to: string; amount: string; token: string; description?: string }) => {
+    const { daoId, to, amount, token, description } = params;
+
+    const tx = await storage.createMultisigTransaction({
+      daoId,
+      to,
+      value: token === "0x0" ? amount : "0",
+      data: token !== "0x0" ? "0x" : undefined, // In production, encode ERC20 transfer
+      description: description || "Token transfer",
+      status: "pending",
+      signatures: [],
+      requiredSignatures: 2,
+      expiresAt: new Date(Date.now() + 5 * 60 * 60 * 1000), // 5 hours
+      safeTxHash: undefined,
+      executedAt: undefined,
+    });
+
+    agentEvents.emit("transaction_created", {
+      transactionId: tx.id,
+      daoId,
+    });
+
+    return {
+      transactionId: tx.id,
+      to,
+      amount,
+      token,
+      expiresIn: "5 hours",
+      message: `Transfer proposal created. Transaction ID: ${tx.id}. Requires 2 signatures within 5 hours.`,
+    };
+  },
+});
+
+// Tool: Get DAO Status
+toolRegistry.register({
+  definition: {
+    name: "get_dao_status",
+    description: "Retrieve current DAO configuration and status information",
+    parameters: {
+      type: "object",
+      properties: {
+        daoId: {
+          type: "string",
+          description: "DAO ID",
+        },
+      },
+      required: ["daoId"],
+    },
+    category: "query",
+  },
+  handler: async (params: { daoId: string }) => {
+    const dao = await storage.getDao(params.daoId);
+    
+    if (!dao) {
+      throw new Error(`DAO not found: ${params.daoId}`);
+    }
+
+    return {
+      name: dao.name,
+      agentWallet: dao.agentWalletAddress,
+      safeAddress: dao.safeAddress,
+      safeThreshold: dao.safeThreshold,
+      safeOwners: dao.safeOwners,
+      token: {
+        address: dao.tokenAddress,
+        name: dao.tokenName,
+        symbol: dao.tokenSymbol,
+      },
+      setupStep: dao.setupStep,
+      isInitialized: dao.isInitialized,
+      network: dao.network,
+    };
+  },
+});
+
+// Tool: Get Treasury Balance
+toolRegistry.register({
+  definition: {
+    name: "get_treasury_balance",
+    description: "Query the Safe treasury to get current asset balances",
+    parameters: {
+      type: "object",
+      properties: {
+        safeAddress: {
+          type: "string",
+          description: "Safe multisig address",
+        },
+      },
+      required: ["safeAddress"],
+    },
+    category: "query",
+  },
+  handler: async (params: { safeAddress: string }) => {
+    // In production, this would query the Safe API or blockchain
+    const mockAssets = [
+      {
+        address: "0x0",
+        symbol: "ETH",
+        name: "Ethereum",
+        balance: "125500000000000000000", // 125.5 ETH
+        decimals: 18,
+        valueUSD: 245678.50,
+      },
+      {
+        address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+        symbol: "USDC",
+        name: "USD Coin",
+        balance: "50000000000", // 50,000 USDC
+        decimals: 6,
+        valueUSD: 50000.00,
+      },
+    ];
+
+    await storage.cacheTreasuryAssets(params.safeAddress, mockAssets);
+
+    return {
+      safeAddress: params.safeAddress,
+      assets: mockAssets,
+      totalValueUSD: mockAssets.reduce((sum, asset) => sum + (asset.valueUSD || 0), 0),
+    };
+  },
+});

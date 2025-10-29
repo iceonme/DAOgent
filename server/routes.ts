@@ -1,15 +1,404 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
+import { agentService } from "./lib/agent-service";
+import { agentEvents } from "./lib/agent-tools";
+import { toolRegistry } from "./lib/tool-registry";
+import { anpProtocol } from "./lib/anp-protocol";
+
+// Import agent tools to register them
+import "./lib/agent-tools";
+
+// WebSocket client management
+const wsClients = new Map<string, Set<WebSocket>>();
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
-
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
-
   const httpServer = createServer(app);
+
+  // WebSocket Server Setup (distinct path to avoid Vite HMR conflict)
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+
+  wss.on('connection', (ws: WebSocket, req) => {
+    const daoId = new URL(req.url || '', `http://${req.headers.host}`).searchParams.get('daoId') || 'default';
+    
+    // Add client to dao-specific set
+    if (!wsClients.has(daoId)) {
+      wsClients.set(daoId, new Set());
+    }
+    wsClients.get(daoId)?.add(ws);
+
+    console.log(`WebSocket client connected for DAO: ${daoId}`);
+
+    ws.on('message', (data) => {
+      try {
+        const message = JSON.parse(data.toString());
+        console.log('WebSocket message received:', message);
+      } catch (error) {
+        console.error('WebSocket message parse error:', error);
+      }
+    });
+
+    ws.on('close', () => {
+      wsClients.get(daoId)?.delete(ws);
+      console.log(`WebSocket client disconnected from DAO: ${daoId}`);
+    });
+  });
+
+  // Broadcast event to all connected clients for a specific DAO
+  const broadcastToDao = (daoId: string, event: any) => {
+    const clients = wsClients.get(daoId);
+    if (clients) {
+      const message = JSON.stringify(event);
+      clients.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(message);
+        }
+      });
+    }
+  };
+
+  // Listen to agent events and broadcast them
+  agentEvents.on('tool_executed', (data) => {
+    console.log('Tool executed:', data);
+  });
+
+  agentEvents.on('transaction_created', (data) => {
+    broadcastToDao(data.daoId, {
+      type: 'transaction_created',
+      data,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  agentEvents.on('system_notification', (data) => {
+    broadcastToDao(data.daoId, {
+      type: 'system_event',
+      data: data.event,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // ========== DAO Management APIs ==========
+
+  // Create new DAO
+  app.post("/api/dao/initialize", async (req, res) => {
+    try {
+      const { name } = req.body;
+      
+      if (!name) {
+        return res.status(400).json({ error: "DAO name is required" });
+      }
+
+      const dao = await storage.createDao({
+        name,
+        setupStep: 0,
+        isInitialized: false,
+        network: "sepolia",
+        agentWalletAddress: undefined,
+        agentPrivateKey: undefined,
+        safeAddress: undefined,
+        safeThreshold: 2,
+        safeOwners: undefined,
+        tokenAddress: undefined,
+        tokenName: undefined,
+        tokenSymbol: undefined,
+        tokenTotalSupply: undefined,
+      });
+
+      res.json(dao);
+    } catch (error: any) {
+      console.error("Error creating DAO:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get DAO details
+  app.get("/api/dao/:id", async (req, res) => {
+    try {
+      const dao = await storage.getDao(req.params.id);
+      
+      if (!dao) {
+        return res.status(404).json({ error: "DAO not found" });
+      }
+
+      res.json(dao);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Complete setup step
+  app.post("/api/dao/:id/setup-step", async (req, res) => {
+    try {
+      const { step, data } = req.body;
+      const dao = await storage.getDao(req.params.id);
+      
+      if (!dao) {
+        return res.status(404).json({ error: "DAO not found" });
+      }
+
+      const updates: any = { setupStep: step };
+      
+      // Merge step data into DAO
+      Object.assign(updates, data);
+      
+      // Mark as initialized if all steps complete
+      if (step >= 3) {
+        updates.isInitialized = true;
+      }
+
+      const updated = await storage.updateDao(req.params.id, updates);
+      
+      // Create event
+      await storage.createEvent({
+        daoId: req.params.id,
+        type: "workflow_updated",
+        title: `Setup Step ${step} Completed`,
+        description: `DAO initialization progress: ${step}/3`,
+        severity: "info",
+        isRead: false,
+        data: undefined,
+      });
+
+      broadcastToDao(req.params.id, {
+        type: 'workflow_updated',
+        data: { step, dao: updated },
+        timestamp: new Date().toISOString(),
+      });
+
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ========== Multisig Transaction APIs ==========
+
+  // Create transfer proposal
+  app.post("/api/multisig/propose", async (req, res) => {
+    try {
+      const { daoId, to, amount, token, description } = req.body;
+
+      const tx = await storage.createMultisigTransaction({
+        daoId,
+        to,
+        value: token === "0x0" ? amount : "0",
+        data: undefined,
+        description,
+        status: "pending",
+        signatures: [],
+        requiredSignatures: 2,
+        expiresAt: new Date(Date.now() + 5 * 60 * 60 * 1000),
+        safeTxHash: undefined,
+        executedAt: undefined,
+      });
+
+      await storage.createEvent({
+        daoId,
+        type: "transaction_created",
+        title: "New Transfer Proposal",
+        description: `Transfer ${amount} to ${to}`,
+        severity: "info",
+        isRead: false,
+        data: { transactionId: tx.id },
+      });
+
+      broadcastToDao(daoId, {
+        type: 'transaction_created',
+        data: tx,
+        timestamp: new Date().toISOString(),
+      });
+
+      res.json(tx);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Sign transaction
+  app.post("/api/multisig/:txId/sign", async (req, res) => {
+    try {
+      const { address, signature } = req.body;
+      
+      const tx = await storage.addSignature(req.params.txId, {
+        address,
+        signature,
+        signedAt: new Date().toISOString(),
+      });
+
+      if (!tx) {
+        return res.status(404).json({ error: "Transaction not found" });
+      }
+
+      await storage.createEvent({
+        daoId: tx.daoId,
+        type: "signature_received",
+        title: "New Signature Received",
+        description: `Signer ${address} approved transaction`,
+        severity: "success",
+        isRead: false,
+        data: { transactionId: tx.id },
+      });
+
+      broadcastToDao(tx.daoId, {
+        type: 'signature_received',
+        data: { transactionId: tx.id, signer: address },
+        timestamp: new Date().toISOString(),
+      });
+
+      res.json(tx);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get transaction details
+  app.get("/api/multisig/:txId", async (req, res) => {
+    try {
+      const tx = await storage.getMultisigTransaction(req.params.txId);
+      
+      if (!tx) {
+        return res.status(404).json({ error: "Transaction not found" });
+      }
+
+      res.json(tx);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get pending transactions
+  app.get("/api/multisig/pending/:daoId", async (req, res) => {
+    try {
+      const transactions = await storage.getPendingTransactions(req.params.daoId);
+      res.json(transactions);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ========== Agent Chat APIs ==========
+
+  // Send message to agent
+  app.post("/api/chat/message", async (req, res) => {
+    try {
+      const { daoId, message } = req.body;
+
+      if (!daoId || !message) {
+        return res.status(400).json({ error: "daoId and message are required" });
+      }
+
+      const response = await agentService.processMessage(daoId, message);
+
+      broadcastToDao(daoId, {
+        type: 'agent_message',
+        data: { content: response },
+        timestamp: new Date().toISOString(),
+      });
+
+      res.json({ response });
+    } catch (error: any) {
+      console.error("Error processing agent message:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get chat history
+  app.get("/api/chat/history/:daoId", async (req, res) => {
+    try {
+      const history = await storage.getChatHistory(req.params.daoId);
+      res.json(history);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ========== Tool Registry APIs ==========
+
+  // Execute tool
+  app.post("/api/tools/execute", async (req, res) => {
+    try {
+      const { toolName, params } = req.body;
+
+      if (!toolName) {
+        return res.status(400).json({ error: "toolName is required" });
+      }
+
+      const result = await toolRegistry.execute(toolName, params);
+      res.json({ result });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // List available tools
+  app.get("/api/tools/list", async (req, res) => {
+    try {
+      const tools = toolRegistry.getDefinitions();
+      res.json({ tools });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ========== Events APIs ==========
+
+  // Get events
+  app.get("/api/events/:daoId", async (req, res) => {
+    try {
+      const events = await storage.getEvents(req.params.daoId);
+      res.json(events);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Mark event as read
+  app.post("/api/events/:id/read", async (req, res) => {
+    try {
+      await storage.markEventAsRead(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ========== ANP Protocol APIs ==========
+
+  // Agent discovery endpoint (ANP protocol)
+  app.get("/.well-known/agent-descriptions", (req, res) => {
+    res.json({
+      agents: [
+        {
+          did: anpProtocol.getDID(),
+          url: "/ad.json",
+        },
+      ],
+    });
+  });
+
+  // Agent description document (ANP protocol)
+  app.get("/ad.json", (req, res) => {
+    res.json(anpProtocol.getAgentDescriptionDocument());
+  });
+
+  // JSON-RPC endpoint for inter-agent communication (ANP protocol)
+  app.post("/rpc", async (req, res) => {
+    try {
+      const result = await anpProtocol.handleJsonRpc(req.body);
+      res.json(result);
+    } catch (error: any) {
+      res.status(500).json({
+        jsonrpc: "2.0",
+        id: req.body.id,
+        error: {
+          code: -32603,
+          message: error.message || "Internal error",
+        },
+      });
+    }
+  });
 
   return httpServer;
 }
