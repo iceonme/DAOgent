@@ -46,11 +46,14 @@ function AppContent() {
       setIsInitializing(true);
       const storedDaoId = localStorage.getItem("daoId");
       
-      if (storedDaoId) {
+      // Check if we have a valid daoId (not null, not "undefined" string)
+      if (storedDaoId && storedDaoId !== "undefined" && storedDaoId !== "null") {
         console.log('Loading existing DAO:', storedDaoId);
         setDaoId(storedDaoId);
         setIsInitializing(false);
       } else {
+        // Clear any invalid cached value
+        localStorage.removeItem("daoId");
         // Create new DAO
         try {
           console.log('Creating new DAO...');
