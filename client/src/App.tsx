@@ -40,44 +40,43 @@ function AppContent() {
   const resizeRef = useRef<HTMLDivElement>(null);
   const isResizing = useRef(false);
 
-  // Initialize or load DAO
+  // Initialize or load DAO with fixed default ID
   useEffect(() => {
     const initializeDao = async () => {
       setIsInitializing(true);
-      const storedDaoId = localStorage.getItem("daoId");
+      const DEFAULT_DAO_ID = "default-dao-id";
       
-      // Check if we have a valid daoId (not null, not "undefined" string)
-      if (storedDaoId && storedDaoId !== "undefined" && storedDaoId !== "null") {
-        console.log('Loading existing DAO:', storedDaoId);
-        setDaoId(storedDaoId);
-        setIsInitializing(false);
-      } else {
-        // Clear any invalid cached value
-        localStorage.removeItem("daoId");
-        // Create new DAO
-        try {
-          console.log('Creating new DAO...');
-          const response = await apiRequest("POST", "/api/dao/initialize", { 
-            name: "DAOgent" 
+      try {
+        // Check if DAO exists
+        const response = await apiRequest("GET", `/api/dao/${DEFAULT_DAO_ID}`);
+        
+        if (response.ok) {
+          console.log('Using existing default DAO:', DEFAULT_DAO_ID);
+          setDaoId(DEFAULT_DAO_ID);
+        } else {
+          // Create default DAO
+          console.log('Creating default DAO...');
+          const createResponse = await apiRequest("POST", "/api/dao/initialize", { 
+            name: "DAOgent",
+            id: DEFAULT_DAO_ID
           });
-          const dao = await response.json();
-          console.log('DAO created:', dao.id);
+          const dao = await createResponse.json();
+          console.log('Default DAO created:', dao.id);
           setDaoId(dao.id);
-          localStorage.setItem("daoId", dao.id);
           toast({
             title: "DAO已初始化",
             description: "欢迎使用DAOgent!您可以通过右侧的AI Agent开始管理您的DAO。",
           });
-        } catch (error) {
-          console.error("Failed to initialize DAO:", error);
-          toast({
-            title: "初始化失败",
-            description: "无法初始化DAO,请刷新页面重试",
-            variant: "destructive",
-          });
-        } finally {
-          setIsInitializing(false);
         }
+      } catch (error) {
+        console.error("Failed to initialize DAO:", error);
+        toast({
+          title: "初始化失败",
+          description: "无法初始化DAO,请刷新页面重试",
+          variant: "destructive",
+        });
+      } finally {
+        setIsInitializing(false);
       }
     };
 

@@ -85,10 +85,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create new DAO
   app.post("/api/dao/initialize", async (req, res) => {
     try {
-      const { name } = req.body;
+      const { name, id } = req.body;
       
       if (!name) {
         return res.status(400).json({ error: "DAO name is required" });
+      }
+
+      // Check if DAO with this ID already exists
+      if (id) {
+        const existing = await storage.getDao(id);
+        if (existing) {
+          return res.json(existing);
+        }
       }
 
       const dao = await storage.createDao({
@@ -105,7 +113,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         tokenName: undefined,
         tokenSymbol: undefined,
         tokenTotalSupply: undefined,
-      });
+      }, id);
 
       res.json(dao);
     } catch (error: any) {

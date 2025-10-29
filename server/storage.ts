@@ -14,7 +14,7 @@ import { randomUUID } from "crypto";
 
 export interface IStorage {
   // DAO Operations
-  createDao(dao: InsertDao): Promise<Dao>;
+  createDao(dao: InsertDao, customId?: string): Promise<Dao>;
   getDao(id: string): Promise<Dao | undefined>;
   updateDao(id: string, updates: Partial<Dao>): Promise<Dao | undefined>;
   
@@ -62,8 +62,8 @@ export class MemStorage implements IStorage {
   }
 
   // DAO Operations
-  async createDao(insertDao: InsertDao): Promise<Dao> {
-    const id = randomUUID();
+  async createDao(insertDao: InsertDao, customId?: string): Promise<Dao> {
+    const id = customId || randomUUID();
     const dao: Dao = {
       ...insertDao,
       id,
