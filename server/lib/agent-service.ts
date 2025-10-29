@@ -170,9 +170,8 @@ IMPORTANT INSTRUCTIONS:
       event,
     });
   }
-}
 
-async processMessageStream(daoId: string, userMessage: string, onChunk: (chunk: string) => void): Promise<void> {
+  async processMessageStream(daoId: string, userMessage: string, onChunk: (chunk: string) => void): Promise<void> {
     // Get chat history
     const history = await storage.getChatHistory(daoId);
 
@@ -211,12 +210,12 @@ async processMessageStream(daoId: string, userMessage: string, onChunk: (chunk: 
 
     for await (const chunk of stream) {
       const delta = chunk.choices[0]?.delta;
-      
+
       if (delta?.content) {
         fullContent += delta.content;
         onChunk(delta.content);
       }
-      
+
       if (delta?.tool_calls) {
         toolCalls.push(...delta.tool_calls);
       }
@@ -228,7 +227,7 @@ async processMessageStream(daoId: string, userMessage: string, onChunk: (chunk: 
 
       for (const toolCall of toolCalls) {
         if (!toolCall.function) continue;
-        
+
         const toolName = toolCall.function.name;
         const toolArgs = JSON.parse(toolCall.function.arguments || "{}");
 

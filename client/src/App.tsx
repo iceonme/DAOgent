@@ -10,6 +10,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { AgentChat } from "@/components/agent/agent-chat";
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { useToast } from "@/hooks/use-toast";
 import NotFound from "@/pages/not-found";
@@ -266,25 +267,32 @@ function AppContent() {
           agentStatus={isConnected ? agentStatus : "offline"}
           pendingActions={0}
         />
-        <div className="flex flex-col flex-1 overflow-hidden min-w-0">
-          <header className="flex items-center justify-between p-4 border-b bg-background">
-            <SidebarTrigger data-testid="button-sidebar-toggle" />
-            <ThemeToggle />
-          </header>
-          <main className="flex-1 overflow-auto">
-            <Router />
-          </main>
-        </div>
-        {daoId && (
-          <div className="w-96 flex-shrink-0">
-            <AgentChat 
-              messages={messages}
-              onSendMessage={handleSendMessage}
-              isLoading={sendMessageMutation.isPending}
-              agentStatus={isConnected ? agentStatus : "offline"}
-            />
-          </div>
-        )}
+        <ResizablePanelGroup direction="horizontal" className="flex-1">
+          <ResizablePanel defaultSize={daoId ? 70 : 100} minSize={30}>
+            <div className="flex flex-col h-full overflow-hidden">
+              <header className="flex items-center justify-between p-4 border-b bg-background">
+                <SidebarTrigger data-testid="button-sidebar-toggle" />
+                <ThemeToggle />
+              </header>
+              <main className="flex-1 overflow-auto">
+                <Router />
+              </main>
+            </div>
+          </ResizablePanel>
+          {daoId && (
+            <>
+              <ResizableHandle withHandle />
+              <ResizablePanel defaultSize={30} minSize={20} maxSize={50}>
+                <AgentChat 
+                  messages={messages}
+                  onSendMessage={handleSendMessage}
+                  isLoading={sendMessageMutation.isPending}
+                  agentStatus={isConnected ? agentStatus : "offline"}
+                />
+              </ResizablePanel>
+            </>
+          )}
+        </ResizablePanelGroup>
       </div>
     </SidebarProvider>
   );
