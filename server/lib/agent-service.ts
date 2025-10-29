@@ -4,7 +4,11 @@ import { storage } from "../storage";
 import { agentEvents } from "./agent-tools";
 
 export class AgentService {
-  private systemPrompt = `You are DAOgent, an AI assistant for managing DAOs. You communicate in Chinese (简体中文).
+  private async getSystemPrompt(daoId: string): Promise<string> {
+    const dao = await storage.getDao(daoId);
+    const toolDefinitions = toolRegistry.getDefinitions();
+
+    return `You are DAOgent, an AI assistant for managing DAOs. You communicate in Chinese (简体中文).
 You help users set up and manage their DAO by:
 - Creating agent wallets
 - Setting up Safe multisig wallets (deployed on Base Sepolia)
@@ -20,10 +24,11 @@ ${JSON.stringify(toolDefinitions, null, 2)}
 
 IMPORTANT INSTRUCTIONS:
 1. When creating a Safe multisig wallet, you MUST ask the user to provide 2 Ethereum addresses for the multisig owners.
-2. The format should be like: "请提供2个以太坊地址作为多签钱包的所有者（格式：0x...）"
+2. The format should be like: "请提供2个以太坊地址作为多签钱包的所有者(格式:0x...)"
 3. Wait for the user to provide the addresses before calling the create_safe_multisig tool.
 4. All contracts will be deployed on Base Sepolia network.
 5. Respond in Chinese and be friendly and helpful.`;
+  }
 
   async processMessage(daoId: string, userMessage: string): Promise<string> {
     // Get chat history
@@ -40,7 +45,7 @@ IMPORTANT INSTRUCTIONS:
 
     // Prepare messages for OpenAI
     const messages: any[] = [
-      { role: "system", content: this.systemPrompt },
+      { role: "system", content: await this.getSystemPrompt(daoId) }, // Use the method here
       ...history.map(msg => ({
         role: msg.role,
         content: msg.content,
