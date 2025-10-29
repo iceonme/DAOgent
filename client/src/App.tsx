@@ -248,18 +248,19 @@ function AppContent() {
           title: "Workflow Updated",
           description: "DAO setup progress has been updated",
         });
-        queryClient.invalidateQueries({ queryKey: ["/api/dao"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
         break;
 
       case "system_event":
         queryClient.invalidateQueries({ queryKey: ["/api/events"] });
         break;
     }
-  }, [toast]);
+  }, [toast, daoId]);
 
   const { isConnected } = useWebSocket({
-    daoId: daoId || "default",
+    daoId: daoId || "",
     onEvent: handleWebSocketEvent,
+    enabled: !!daoId, // Only connect when daoId exists
   });
 
   const handleSendMessage = (message: string) => {

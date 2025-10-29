@@ -2,18 +2,27 @@ import { useEffect, useRef, useState } from "react";
 
 interface UseWebSocketOptions {
   daoId: string;
-  onEvent?: (event: any) => void;
+  onEvent: (event: any) => void;
+  enabled?: boolean;
 }
 
-export function useWebSocket({ daoId, onEvent }: UseWebSocketOptions) {
+export function useWebSocket({ daoId, onEvent, enabled = true }: UseWebSocketOptions) {
   const [isConnected, setIsConnected] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    // Create WebSocket connection
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    // Don't connect if disabled or no daoId
+    if (!enabled || !daoId) {
+      return;
+    }
+
+    // Construct WebSocket URL
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${protocol}//${window.location.host}/ws?daoId=${daoId}`;
-    
+
+    console.log('Connecting to WebSocket:', wsUrl);
+
+    // Create WebSocket connection
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
 
@@ -42,9 +51,11 @@ export function useWebSocket({ daoId, onEvent }: UseWebSocketOptions) {
     };
 
     return () => {
-      ws.close();
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
     };
-  }, [daoId, onEvent]);
+  }, [daoId, onEvent, enabled]);
 
   const send = (data: any) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {

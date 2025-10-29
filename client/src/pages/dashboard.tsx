@@ -13,11 +13,10 @@ export default function Dashboard() {
   const { toast } = useToast();
   const daoId = localStorage.getItem("daoId");
 
-  // Fetch DAO data with polling to get updates
+  // Fetch DAO data without polling (WebSocket will handle updates)
   const { data: dao, isLoading: isDaoLoading } = useQuery({
     queryKey: ["/api/dao", daoId],
     enabled: !!daoId,
-    refetchInterval: 3000, // Poll every 3 seconds to get updates
   });
 
   // Fetch recent events
