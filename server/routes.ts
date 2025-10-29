@@ -95,10 +95,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (id) {
         const existing = await storage.getDao(id);
         if (existing) {
+          console.log(`DAO ${id} already exists, returning existing DAO`);
           return res.json(existing);
         }
       }
 
+      console.log(`Creating new DAO with name: ${name}, id: ${id || 'auto-generated'}`);
       const dao = await storage.createDao({
         name,
         setupStep: 0,
@@ -115,6 +117,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         tokenTotalSupply: undefined,
       }, id);
 
+      console.log(`DAO created successfully with id: ${dao.id}`);
       res.json(dao);
     } catch (error: any) {
       console.error("Error creating DAO:", error);
