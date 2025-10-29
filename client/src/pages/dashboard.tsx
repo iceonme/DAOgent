@@ -36,25 +36,15 @@ export default function Dashboard() {
 
   const handleCreateWallet = async () => {
     try {
-      toast({ title: "Creating wallet...", description: "Generating a secure Ethereum wallet for your Agent" });
-      const result = await apiRequest("POST", "/api/tools/execute", {
-        toolName: "create_agent_wallet",
-        params: {},
+      // Send message to Agent to create wallet
+      await apiRequest("POST", "/api/chat/message", {
+        daoId,
+        message: "请创建Agent钱包",
       });
-
-      await apiRequest("POST", `/api/dao/${daoId}/setup-step`, {
-        step: 1,
-        data: {
-          agentWalletAddress: result.result.address,
-          agentPrivateKey: result.result.privateKey,
-        },
+      toast({ 
+        title: "已发送请求", 
+        description: "Agent正在为您创建钱包，请在右侧聊天界面查看进度" 
       });
-
-      // Invalidate queries to refetch updated DAO data
-      await queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
-      await queryClient.invalidateQueries({ queryKey: ["/api/events", daoId] });
-
-      toast({ title: "Success!", description: "Agent wallet created successfully" });
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     }
@@ -67,35 +57,15 @@ export default function Dashboard() {
         return;
       }
 
-      toast({ title: "Setting up Safe...", description: "Deploying Safe multisig wallet" });
-      
-      // Mock user addresses for demo
-      const userAddress1 = "0x1111111111111111111111111111111111111111";
-      const userAddress2 = "0x2222222222222222222222222222222222222222";
-      
-      const result = await apiRequest("POST", "/api/tools/execute", {
-        toolName: "create_safe_multisig",
-        params: {
-          owners: [userAddress1, userAddress2, dao.agentWalletAddress],
-          threshold: 2,
-          network: "sepolia",
-        },
+      // Send message to Agent to setup multisig
+      await apiRequest("POST", "/api/chat/message", {
+        daoId,
+        message: "请创建Safe多签钱包，需要2个用户地址和Agent地址，签名阈值为2",
       });
-
-      await apiRequest("POST", `/api/dao/${daoId}/setup-step`, {
-        step: 2,
-        data: {
-          safeAddress: result.result.safeAddress,
-          safeOwners: result.result.owners,
-          safeThreshold: result.result.threshold,
-        },
+      toast({ 
+        title: "已发送请求", 
+        description: "Agent会询问您提供多签地址，请在右侧聊天界面输入" 
       });
-
-      // Invalidate queries to refetch updated DAO data
-      await queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
-      await queryClient.invalidateQueries({ queryKey: ["/api/events", daoId] });
-
-      toast({ title: "Success!", description: "Safe multisig configured successfully" });
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     }
@@ -108,33 +78,15 @@ export default function Dashboard() {
         return;
       }
 
-      toast({ title: "Deploying token...", description: "Creating DAO token with UUPS proxy" });
-      
-      const result = await apiRequest("POST", "/api/tools/execute", {
-        toolName: "deploy_dao_token",
-        params: {
-          name: "DAO Token",
-          symbol: "DAO",
-          totalSupply: "1000000000000000000000000", // 1M tokens
-          safeAddress: dao.safeAddress,
-        },
+      // Send message to Agent to deploy token
+      await apiRequest("POST", "/api/chat/message", {
+        daoId,
+        message: "请部署DAO代币，名称为DAO Token，符号为DAO，总供应量为100万，并将50%转入Safe金库",
       });
-
-      await apiRequest("POST", `/api/dao/${daoId}/setup-step`, {
-        step: 3,
-        data: {
-          tokenAddress: result.result.tokenAddress,
-          tokenName: result.result.name,
-          tokenSymbol: result.result.symbol,
-          tokenTotalSupply: result.result.totalSupply,
-        },
+      toast({ 
+        title: "已发送请求", 
+        description: "Agent正在为您部署代币，请在右侧聊天界面查看进度" 
       });
-
-      // Invalidate queries to refetch updated DAO data
-      await queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
-      await queryClient.invalidateQueries({ queryKey: ["/api/events", daoId] });
-
-      toast({ title: "Success!", description: "DAO token deployed successfully" });
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     }
@@ -143,27 +95,27 @@ export default function Dashboard() {
   const setupSteps = [
     {
       number: 1,
-      title: "Create Agent Wallet",
-      description: "Generate a secure Ethereum wallet for your AI Agent",
+      title: "创建 Agent 钱包",
+      description: "为AI Agent生成一个安全的以太坊钱包",
       status: currentStep >= 1 ? "completed" as const : currentStep === 0 ? "in_progress" as const : "pending" as const,
       action: currentStep === 0 ? handleCreateWallet : undefined,
-      actionLabel: "Create Wallet",
+      actionLabel: "发送请求给Agent",
     },
     {
       number: 2,
-      title: "Setup Safe Multisig",
-      description: "Configure multi-signature wallet with 2 users + Agent (threshold: 2)",
+      title: "设置 Safe 多签钱包",
+      description: "配置多签钱包（2个用户 + Agent，阈值：2），部署在 Base Sepolia 链上",
       status: currentStep >= 2 ? "completed" as const : currentStep === 1 ? "in_progress" as const : "pending" as const,
       action: currentStep === 1 ? handleSetupMultisig : undefined,
-      actionLabel: "Setup Multisig",
+      actionLabel: "发送请求给Agent",
     },
     {
       number: 3,
-      title: "Deploy DAO Token",
-      description: "Issue DAO token with UUPS proxy, transfer 50% to treasury",
+      title: "部署 DAO 代币",
+      description: "在 Base Sepolia 上发行DAO代币（UUPS代理），将50%转入金库",
       status: currentStep >= 3 ? "completed" as const : currentStep === 2 ? "in_progress" as const : "pending" as const,
       action: currentStep === 2 ? handleDeployToken : undefined,
-      actionLabel: "Deploy Token",
+      actionLabel: "发送请求给Agent",
     },
   ];
 
@@ -188,9 +140,9 @@ export default function Dashboard() {
   return (
     <div className="space-y-6 p-6">
       <div>
-        <h1 className="text-2xl font-semibold mb-1" data-testid="text-page-title">Dashboard</h1>
+        <h1 className="text-2xl font-semibold mb-1" data-testid="text-page-title">仪表板</h1>
         <p className="text-sm text-muted-foreground">
-          Welcome to your DAO management center
+          欢迎使用DAO管理中心 - 所有操作将部署在 Base Sepolia 链上
         </p>
       </div>
 

@@ -59,7 +59,7 @@ toolRegistry.register({
     category: "multisig",
   },
   handler: async (params: { owners: string[]; threshold?: number; network?: string }) => {
-    const { owners, threshold = 2, network = "sepolia" } = params;
+    const { owners, threshold = 2, network = "base-sepolia" } = params;
 
     // Validate owners
     if (owners.length < 3) {

@@ -94,7 +94,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         name,
         setupStep: 0,
         isInitialized: false,
-        network: "sepolia",
+        network: "base-sepolia",
         agentWalletAddress: undefined,
         agentPrivateKey: undefined,
         safeAddress: undefined,
