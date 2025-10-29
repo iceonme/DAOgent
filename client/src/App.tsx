@@ -48,27 +48,29 @@ function AppContent() {
       
       try {
         // Check if DAO exists
+        console.log('Checking for DAO:', DEFAULT_DAO_ID);
         const response = await apiRequest("GET", `/api/dao/${DEFAULT_DAO_ID}`);
         
         if (response.ok) {
           const dao = await response.json();
           console.log('Using existing default DAO:', dao.id);
-          setDaoId(dao.id);
+          setDaoId(DEFAULT_DAO_ID);
         } else {
           // Create default DAO
-          console.log('Creating default DAO...');
+          console.log('Creating default DAO with ID:', DEFAULT_DAO_ID);
           const createResponse = await apiRequest("POST", "/api/dao/initialize", { 
             name: "DAOgent",
             id: DEFAULT_DAO_ID
           });
           
           if (!createResponse.ok) {
-            throw new Error('Failed to create DAO');
+            const errorData = await createResponse.json();
+            throw new Error(errorData.error || 'Failed to create DAO');
           }
           
           const dao = await createResponse.json();
           console.log('Default DAO created:', dao.id);
-          setDaoId(dao.id);
+          setDaoId(DEFAULT_DAO_ID);
           toast({
             title: "DAO已初始化",
             description: "欢迎使用DAOgent!您可以通过右侧的AI Agent开始管理您的DAO。",
@@ -81,6 +83,8 @@ function AppContent() {
           description: error instanceof Error ? error.message : "无法初始化DAO,请刷新页面重试",
           variant: "destructive",
         });
+        // Set a fallback ID to prevent undefined
+        setDaoId(DEFAULT_DAO_ID);
       } finally {
         setIsInitializing(false);
       }
