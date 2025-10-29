@@ -1,0 +1,152 @@
+# DAOgent - AI-Powered DAO Management System
+
+## Overview
+DAOgent is a conversational DAO management system powered by AI Agent based on the Agent Network Protocol (ANP). It enables users to manage DAOs through natural language, featuring Safe multisig treasury management, token deployment, and autonomous agent operations with x402 micropayments.
+
+## Architecture
+
+### Frontend
+- **React** with TypeScript
+- **Shadcn UI** components for consistent design
+- **TailwindCSS** for styling
+- **Wouter** for client-side routing
+- **TanStack Query** for data fetching
+- **Socket.io-client** for real-time WebSocket events
+
+### Backend
+- **Express.js** server
+- **OpenAI GPT-5** via Replit AI Integrations (no API key required, charges billed to credits)
+- **Socket.io** for WebSocket event broadcasting
+- **Safe{Core} SDK** for multisig wallet operations
+- **ethers.js** for blockchain interactions
+- **ANP SDK** integration for agent identity (DID-WBA)
+- **x402 protocol** for agent micropayments
+- **In-memory storage** for DAO state, events, and workflows
+
+## Key Features
+
+### 1. DAO Initialization Wizard (3-Step Flow)
+- Step 1: Agent generates its own wallet address
+- Step 2: Create Safe multisig wallet (2 users + Agent, threshold: 2)
+- Step 3: Deploy DAO token with UUPS proxy, transfer 50% to Safe treasury
+
+### 2. AI Agent Chat Interface
+- Natural language interaction for all DAO operations
+- Floating chat panel (bottom-right, expandable)
+- Tool-based workflow system
+- Real-time event notifications
+
+### 3. Treasury Management
+- Dashboard showing balance, assets, members
+- Multi-sig transaction proposals via chat
+- Signature collection interface (5-hour waiting period)
+- Automatic Agent signing when threshold-1 reached
+
+### 4. Event-Driven Architecture
+- WebSocket-based real-time notifications
+- Agent receives instant updates on:
+  - Multisig proposals created
+  - Signatures collected
+  - Treasury balance changes
+  - Transaction confirmations
+  - Workflow state transitions
+
+### 5. Tool Registry System
+All DAO operations implemented as callable tools:
+- `create_agent_wallet` - Generate Agent's Ethereum wallet
+- `create_safe_multisig` - Deploy Safe multisig contract
+- `deploy_dao_token` - Deploy ERC20 token with UUPS proxy
+- `create_transfer_proposal` - Initiate multisig transfer
+- `sign_transaction` - Sign pending multisig transaction
+- `get_treasury_balance` - Query Safe treasury assets
+- `get_dao_status` - Retrieve current DAO state
+
+### 6. ANP Protocol Integration
+- DID-WBA decentralized identity for Agent
+- Agent description document (JSON-LD format)
+- JSON-RPC interface for inter-agent communication
+- Discoverable via `.well-known/agent-descriptions`
+
+### 7. x402 Micropayments
+- Agent autonomous payment capability
+- HTTP 402 "Payment Required" protocol
+- Blockchain-based micropayments for operational expenses
+- No accounts/subscriptions required
+
+## API Endpoints
+
+### DAO Management
+- `POST /api/dao/initialize` - Start DAO initialization
+- `GET /api/dao/:id` - Get DAO details
+- `POST /api/dao/:id/setup-step` - Complete setup step
+
+### Multisig Operations
+- `POST /api/multisig/propose` - Create transaction proposal
+- `POST /api/multisig/:txId/sign` - Sign transaction
+- `GET /api/multisig/:txId` - Get transaction details
+- `GET /api/multisig/pending` - List pending transactions
+
+### Agent Chat
+- `POST /api/chat/message` - Send message to Agent
+- `GET /api/chat/history/:daoId` - Get conversation history
+- WebSocket `/ws` - Real-time events and messages
+
+### Treasury
+- `GET /api/treasury/:safeAddress/balance` - Get treasury assets
+- `GET /api/treasury/:safeAddress/transactions` - Transaction history
+
+### Tools
+- `POST /api/tools/execute` - Execute Agent tool
+- `GET /api/tools/list` - List available tools
+
+### ANP Protocol
+- `GET /.well-known/agent-descriptions` - Agent discovery
+- `GET /ad.json` - Agent description document
+- `POST /rpc` - JSON-RPC endpoint
+
+## Environment Variables
+- `AI_INTEGRATIONS_OPENAI_BASE_URL` - OpenAI API base URL (auto-set by Replit)
+- `AI_INTEGRATIONS_OPENAI_API_KEY` - OpenAI API key (auto-set by Replit)
+- `SESSION_SECRET` - Express session secret
+
+## Tech Stack Versions
+- Node.js 20
+- React 18
+- TypeScript 5
+- Express.js
+- OpenAI SDK (GPT-5 model)
+- Safe{Core} SDK
+- Socket.io 4
+- ethers.js 6
+
+## Development Notes
+
+### WebSocket Event System
+The application uses WebSocket for real-time bidirectional communication:
+- Server broadcasts events to connected clients
+- Agent receives notifications about state changes
+- Clients get instant updates on transaction status
+
+### Tool-Based Workflows
+All DAO operations are structured as tools that:
+- Can be invoked by Agent via natural language
+- Are manageable through centralized tool registry
+- Provide consistent interfaces for Agent and UI
+- Enable easier debugging and workflow monitoring
+
+### Multisig Workflow
+1. User requests transfer via Agent chat
+2. Agent creates multisig transaction proposal
+3. System tracks signature collection
+4. After 5-hour waiting period, if threshold-1 signatures collected
+5. Agent automatically signs to complete transaction
+6. Transaction executes on blockchain
+
+## Future Enhancements
+- Telegram bot interface
+- Knowledge base management
+- Proposal/voting system
+- Member management with roles
+- Multi-agent collaboration (treasury agent, governance agent)
+- Advanced treasury analytics
+- Batch transaction capabilities
