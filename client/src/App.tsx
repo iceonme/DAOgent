@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Switch, Route } from "wouter";
+import { Bot } from "lucide-react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery, useMutation } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -33,14 +34,17 @@ function AppContent() {
   const [daoId, setDaoId] = useState<string | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [agentStatus, setAgentStatus] = useState<"online" | "offline" | "processing">("online");
+  const [isInitializing, setIsInitializing] = useState(true);
 
   // Initialize or load DAO
   useEffect(() => {
     const initializeDao = async () => {
+      setIsInitializing(true);
       const storedDaoId = localStorage.getItem("daoId");
       
       if (storedDaoId) {
         setDaoId(storedDaoId);
+        setIsInitializing(false);
       } else {
         // Create new DAO
         try {
@@ -49,13 +53,19 @@ function AppContent() {
           });
           setDaoId(response.id);
           localStorage.setItem("daoId", response.id);
+          toast({
+            title: "DAO已初始化",
+            description: "欢迎使用DAOgent！您可以通过右侧的AI Agent开始管理您的DAO。",
+          });
         } catch (error) {
           console.error("Failed to initialize DAO:", error);
           toast({
-            title: "Error",
-            description: "Failed to initialize DAO",
+            title: "初始化失败",
+            description: "无法初始化DAO，请刷新页面重试",
             variant: "destructive",
           });
+        } finally {
+          setIsInitializing(false);
         }
       }
     };
@@ -175,6 +185,32 @@ function AppContent() {
     "--sidebar-width-icon": "3rem",
   };
 
+  if (isInitializing) {
+    return (
+      <div className="flex items-center justify-center h-screen w-screen bg-background">
+        <div className="text-center space-y-4">
+          <div className="flex justify-center">
+            <div className="h-16 w-16 rounded-full bg-primary flex items-center justify-center">
+              <Bot className="h-8 w-8 text-primary-foreground animate-pulse" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-xl font-semibold">正在初始化 DAOgent</h2>
+            <p className="text-sm text-muted-foreground">正在设置您的AI代理和DAO环境...</p>
+          </div>
+          <div className="flex justify-center">
+            <div className="h-1 w-48 bg-muted rounded-full overflow-hidden">
+              <div className="h-full bg-primary animate-[loading_1.5s_ease-in-out_infinite]" style={{
+                width: '40%',
+                animation: 'loading 1.5s ease-in-out infinite'
+              }} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <SidebarProvider style={sidebarStyle as React.CSSProperties}>
       <div className="flex h-screen w-full">
@@ -183,7 +219,7 @@ function AppContent() {
           agentStatus={isConnected ? agentStatus : "offline"}
           pendingActions={0}
         />
-        <div className="flex flex-col flex-1 overflow-hidden">
+        <div className="flex flex-col flex-1 overflow-hidden min-w-0">
           <header className="flex items-center justify-between p-4 border-b bg-background">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
             <ThemeToggle />
@@ -192,15 +228,17 @@ function AppContent() {
             <Router />
           </main>
         </div>
+        {daoId && (
+          <div className="w-96 flex-shrink-0">
+            <AgentChat 
+              messages={messages}
+              onSendMessage={handleSendMessage}
+              isLoading={sendMessageMutation.isPending}
+              agentStatus={isConnected ? agentStatus : "offline"}
+            />
+          </div>
+        )}
       </div>
-      {daoId && (
-        <AgentChat 
-          messages={messages}
-          onSendMessage={handleSendMessage}
-          isLoading={sendMessageMutation.isPending}
-          agentStatus={isConnected ? agentStatus : "offline"}
-        />
-      )}
     </SidebarProvider>
   );
 }

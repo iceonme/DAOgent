@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Send, Bot, User, Minimize2, Maximize2, Loader2 } from "lucide-react";
+import { Send, Bot, User, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
@@ -23,28 +23,14 @@ interface AgentChatProps {
 }
 
 export function AgentChat({ messages, onSendMessage, isLoading = false, agentStatus = "online" }: AgentChatProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
   const [input, setInput] = useState("");
-  const [unreadCount, setUnreadCount] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-    if (!isExpanded && messages.length > 0) {
-      const lastMessage = messages[messages.length - 1];
-      if (lastMessage.role === "assistant") {
-        setUnreadCount(prev => prev + 1);
-      }
-    }
-  }, [messages, isExpanded]);
-
-  useEffect(() => {
-    if (isExpanded) {
-      setUnreadCount(0);
-    }
-  }, [isExpanded]);
+  }, [messages]);
 
   const handleSend = () => {
     if (!input.trim() || isLoading) return;
@@ -59,60 +45,30 @@ export function AgentChat({ messages, onSendMessage, isLoading = false, agentSta
     }
   };
 
-  if (!isExpanded) {
-    return (
-      <div className="fixed bottom-6 right-6 z-50">
-        <Button
-          size="icon"
-          className="h-14 w-14 rounded-full shadow-xl hover-elevate active-elevate-2"
-          onClick={() => setIsExpanded(true)}
-          data-testid="button-open-chat"
-        >
-          <Bot className="h-6 w-6" />
-          {unreadCount > 0 && (
-            <Badge 
-              variant="destructive" 
-              className="absolute -top-1 -right-1 h-6 w-6 rounded-full p-0 flex items-center justify-center text-xs"
-              data-testid="badge-unread-count"
-            >
-              {unreadCount}
-            </Badge>
-          )}
-        </Button>
-      </div>
-    );
-  }
-
   return (
-    <div className="fixed bottom-6 right-6 z-50 w-96 h-[600px] flex flex-col shadow-2xl rounded-lg overflow-hidden animate-slide-up" data-testid="panel-agent-chat">
-      <Card className="flex-1 flex flex-col border-0">
+    <div className="h-full flex flex-col border-l bg-background" data-testid="panel-agent-chat">
+      <Card className="flex-1 flex flex-col border-0 rounded-none">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center">
-              <Bot className="h-5 w-5 text-primary-foreground" />
-            </div>
-            <div>
-              <h3 className="font-semibold text-sm" data-testid="text-agent-title">AI Agent</h3>
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <div className={cn(
-                  "h-2 w-2 rounded-full",
-                  agentStatus === "online" && "bg-status-confirmed",
-                  agentStatus === "processing" && "bg-status-processing animate-pulse-soft",
-                  agentStatus === "offline" && "bg-muted-foreground"
-                )} />
-                <span className="capitalize">{agentStatus}</span>
-              </div>
+        <div className="flex items-center gap-3 p-4 border-b bg-muted/30">
+          <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
+            <Bot className="h-5 w-5 text-primary-foreground" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="font-semibold text-sm" data-testid="text-agent-title">AI Agent 助手</h3>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <div className={cn(
+                "h-2 w-2 rounded-full",
+                agentStatus === "online" && "bg-status-confirmed",
+                agentStatus === "processing" && "bg-status-processing animate-pulse-soft",
+                agentStatus === "offline" && "bg-muted-foreground"
+              )} />
+              <span className="capitalize">
+                {agentStatus === "online" && "在线"}
+                {agentStatus === "processing" && "处理中"}
+                {agentStatus === "offline" && "离线"}
+              </span>
             </div>
           </div>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => setIsExpanded(false)}
-            data-testid="button-minimize-chat"
-          >
-            <Minimize2 className="h-4 w-4" />
-          </Button>
         </div>
 
         {/* Messages */}
@@ -121,8 +77,22 @@ export function AgentChat({ messages, onSendMessage, isLoading = false, agentSta
             {messages.length === 0 ? (
               <div className="text-center py-12">
                 <Bot className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-sm text-muted-foreground">Start a conversation with your AI Agent</p>
-                <p className="text-xs text-muted-foreground mt-2">Ask me to help manage your DAO</p>
+                <p className="text-sm font-medium mb-2">开始与AI Agent对话</p>
+                <p className="text-xs text-muted-foreground">我可以帮您管理DAO、部署合约、创建提案等</p>
+                <div className="mt-6 space-y-2">
+                  <p className="text-xs text-muted-foreground">试试问我：</p>
+                  <div className="flex flex-wrap gap-2 justify-center">
+                    <Badge variant="outline" className="cursor-pointer hover:bg-accent" onClick={() => setInput("初始化我的DAO")}>
+                      初始化我的DAO
+                    </Badge>
+                    <Badge variant="outline" className="cursor-pointer hover:bg-accent" onClick={() => setInput("查看金库余额")}>
+                      查看金库余额
+                    </Badge>
+                    <Badge variant="outline" className="cursor-pointer hover:bg-accent" onClick={() => setInput("创建转账提案")}>
+                      创建转账提案
+                    </Badge>
+                  </div>
+                </div>
               </div>
             ) : (
               messages.map((message) => (
@@ -179,7 +149,7 @@ export function AgentChat({ messages, onSendMessage, isLoading = false, agentSta
                 </div>
                 <div className="bg-accent rounded-lg p-3 flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span className="text-sm text-accent-foreground">Thinking...</span>
+                  <span className="text-sm text-accent-foreground">正在思考...</span>
                 </div>
               </div>
             )}
@@ -193,7 +163,7 @@ export function AgentChat({ messages, onSendMessage, isLoading = false, agentSta
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Ask me anything about your DAO..."
+              placeholder="问我任何关于DAO的问题..."
               className="resize-none min-h-[44px] max-h-32"
               rows={1}
               disabled={isLoading}
