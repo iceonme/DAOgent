@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Wallet, Users, FileText, TrendingUp } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { MetricCard } from "@/components/dashboard/metric-card";
@@ -12,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 export default function Dashboard() {
   const { toast } = useToast();
   const daoId = localStorage.getItem("daoId");
+  const [isProcessing, setIsProcessing] = useState(false);
 
   // Fetch DAO data without polling (WebSocket will handle updates)
   const { data: dao, isLoading: isDaoLoading } = useQuery({
@@ -35,64 +37,85 @@ export default function Dashboard() {
   const currentStep = dao?.setupStep || 0;
 
   const handleCreateWallet = async () => {
+    if (isProcessing) {
+      console.log('Request already in progress, skipping...');
+      return;
+    }
+    
     try {
+      setIsProcessing(true);
       const message = "请创建Agent钱包";
 
       // Trigger message via custom event (will use streaming)
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
 
-      queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
-
       toast({ 
         title: "已发送请求", 
         description: "Agent正在为您创建钱包，请在右侧聊天界面查看进度" 
       });
+      
+      // Reset processing state after a delay
+      setTimeout(() => setIsProcessing(false), 2000);
     } catch (error: any) {
+      setIsProcessing(false);
       toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
 
   const handleSetupMultisig = async () => {
+    if (isProcessing) {
+      console.log('Request already in progress, skipping...');
+      return;
+    }
+    
     try {
       if (!dao?.agentWalletAddress) {
         toast({ title: "错误", description: "必须先创建Agent钱包", variant: "destructive" });
         return;
       }
-      const message = "请创建Safe多签钱包，部署在Base Sepolia链上。请询问我提供2个以太坊地址作为多签所有者。";
+      
+      setIsProcessing(true);
+      const message = "请创建Safe多签钱包,部署在Base Sepolia链上。请询问我提供2个以太坊地址作为多签所有者。";
 
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
-
-      queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
 
       toast({ 
         title: "已发送请求", 
         description: "Agent会询问您提供多签地址，请在右侧聊天界面输入" 
       });
+      
+      setTimeout(() => setIsProcessing(false), 2000);
     } catch (error: any) {
+      setIsProcessing(false);
       toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
 
   const handleDeployToken = async () => {
+    if (isProcessing) {
+      console.log('Request already in progress, skipping...');
+      return;
+    }
+    
     try {
       if (!dao?.safeAddress) {
         toast({ title: "错误", description: "必须先设置Safe多签钱包", variant: "destructive" });
         return;
       }
+      
+      setIsProcessing(true);
       const message = "请在Base Sepolia链上部署DAO代币，名称为DAO Token，符号为DAO，总供应量为100万，并将50%转入Safe金库";
 
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
-
-      queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
 
       toast({ 
         title: "已发送请求", 
         description: "Agent正在为您部署代币，请在右侧聊天界面查看进度" 
       });
+      
+      setTimeout(() => setIsProcessing(false), 2000);
     } catch (error: any) {
+      setIsProcessing(false);
       toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
@@ -105,7 +128,7 @@ export default function Dashboard() {
       status: currentStep >= 1 ? "completed" as const : "pending" as const,
       action: currentStep === 0 ? handleCreateWallet : undefined,
       actionLabel: "发送请求给Agent",
-      disabled: false,
+      disabled: isProcessing,
     },
     {
       number: 2,
@@ -114,7 +137,7 @@ export default function Dashboard() {
       status: currentStep >= 2 ? "completed" as const : "pending" as const,
       action: currentStep === 1 ? handleSetupMultisig : undefined,
       actionLabel: "发送请求给Agent",
-      disabled: false,
+      disabled: isProcessing,
     },
     {
       number: 3,
@@ -123,7 +146,7 @@ export default function Dashboard() {
       status: currentStep >= 3 ? "completed" as const : "pending" as const,
       action: currentStep === 2 ? handleDeployToken : undefined,
       actionLabel: "发送请求给Agent",
-      disabled: false,
+      disabled: isProcessing,
     },
   ];
 

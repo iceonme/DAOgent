@@ -47,14 +47,17 @@ function AppContent() {
       const storedDaoId = localStorage.getItem("daoId");
       
       if (storedDaoId) {
+        console.log('Loading existing DAO:', storedDaoId);
         setDaoId(storedDaoId);
         setIsInitializing(false);
       } else {
         // Create new DAO
         try {
+          console.log('Creating new DAO...');
           const response = await apiRequest("POST", "/api/dao/initialize", { 
             name: "DAOgent" 
           });
+          console.log('DAO created:', response.id);
           setDaoId(response.id);
           localStorage.setItem("daoId", response.id);
           toast({
