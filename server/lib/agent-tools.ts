@@ -19,6 +19,26 @@ toolRegistry.register({
   handler: async (params: { daoId: string }) => {
     const wallet = ethers.Wallet.createRandom();
 
+    // Ensure DAO exists, create if it doesn't
+    let dao = await storage.getDao(params.daoId);
+    if (!dao) {
+      dao = await storage.createDao({
+        name: "DAOgent",
+        setupStep: 0,
+        isInitialized: false,
+        network: "base-sepolia",
+        agentWalletAddress: undefined,
+        agentPrivateKey: undefined,
+        safeAddress: undefined,
+        safeThreshold: 2,
+        safeOwners: undefined,
+        tokenAddress: undefined,
+        tokenName: undefined,
+        tokenSymbol: undefined,
+        tokenTotalSupply: undefined,
+      }, params.daoId);
+    }
+
     // Update DAO with agent wallet info
     await storage.updateDao(params.daoId, {
       agentWalletAddress: wallet.address,
@@ -26,12 +46,7 @@ toolRegistry.register({
       setupStep: 1,
     });
 
-    agentEvents.emit("tool_executed", {
-      tool: "create_agent_wallet",
-      result: { address: wallet.address },
-    });
-
-    // Broadcast workflow update
+    // Broadcast workflow update (tool_executed is emitted by agent-service.ts)
     agentEvents.emit("system_notification", {
       daoId: params.daoId,
       event: {
@@ -41,9 +56,9 @@ toolRegistry.register({
       },
     });
 
+    // IMPORTANT: Never return private key in the result - it's stored securely in backend
     return {
       address: wallet.address,
-      privateKey: wallet.privateKey,
       message: `Agent wallet created successfully: ${wallet.address}`,
     };
   },
@@ -96,12 +111,7 @@ toolRegistry.register({
       setupStep: 2,
     });
 
-    agentEvents.emit("tool_executed", {
-      tool: "create_safe_multisig",
-      result: { safeAddress: mockSafeAddress, owners, threshold },
-    });
-
-    // Broadcast workflow update
+    // Broadcast workflow update (tool_executed is emitted by agent-service.ts)
     agentEvents.emit("system_notification", {
       daoId: params.daoId,
       event: {
@@ -165,12 +175,7 @@ toolRegistry.register({
       setupStep: 3,
     });
 
-    agentEvents.emit("tool_executed", {
-      tool: "deploy_dao_token",
-      result: { tokenAddress: mockTokenAddress, name, symbol },
-    });
-
-    // Broadcast workflow update
+    // Broadcast workflow update (tool_executed is emitted by agent-service.ts)
     agentEvents.emit("system_notification", {
       daoId: params.daoId,
       event: {

@@ -154,13 +154,7 @@ function AppContent() {
         throw new Error("DAO not initialized");
       }
       
-      // First save user message
-      await apiRequest("POST", "/api/chat/message", {
-        daoId,
-        message,
-      });
-
-      // Then use EventSource for streaming response
+      // Use EventSource for streaming response (handles both user message saving and streaming)
       return new Promise((resolve, reject) => {
         const eventSource = new EventSource(
           `/api/chat/stream?daoId=${daoId}&message=${encodeURIComponent(message)}`
@@ -269,6 +263,13 @@ function AppContent() {
           description: "DAO setup progress has been updated",
         });
         queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
+        break;
+
+      case "agent_message_complete":
+        // Refresh DAO data and events when agent completes processing
+        queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
+        queryClient.invalidateQueries({ queryKey: ["/api/events", daoId] });
+        setAgentStatus("online");
         break;
 
       case "system_event":

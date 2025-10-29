@@ -134,7 +134,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "DAO not found" });
       }
 
-      res.json(dao);
+      // SECURITY: Never expose private keys in API responses
+      const { agentPrivateKey, ...safeDao } = dao;
+      res.json(safeDao);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
