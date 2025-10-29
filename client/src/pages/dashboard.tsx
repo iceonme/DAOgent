@@ -6,7 +6,7 @@ import { EventNotification } from "@/components/events/event-notification";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Dashboard() {
@@ -50,6 +50,10 @@ export default function Dashboard() {
         },
       });
 
+      // Invalidate queries to refetch updated DAO data
+      await queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/events", daoId] });
+
       toast({ title: "Success!", description: "Agent wallet created successfully" });
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -87,6 +91,10 @@ export default function Dashboard() {
         },
       });
 
+      // Invalidate queries to refetch updated DAO data
+      await queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/events", daoId] });
+
       toast({ title: "Success!", description: "Safe multisig configured successfully" });
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -121,6 +129,10 @@ export default function Dashboard() {
           tokenTotalSupply: result.result.totalSupply,
         },
       });
+
+      // Invalidate queries to refetch updated DAO data
+      await queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/events", daoId] });
 
       toast({ title: "Success!", description: "DAO token deployed successfully" });
     } catch (error: any) {
