@@ -206,7 +206,7 @@ IMPORTANT INSTRUCTIONS:
     });
 
     let fullContent = "";
-    let toolCalls: any[] = [];
+    let toolCallsMap = new Map<number, any>();
 
     for await (const chunk of stream) {
       const delta = chunk.choices[0]?.delta;
@@ -217,16 +217,35 @@ IMPORTANT INSTRUCTIONS:
       }
 
       if (delta?.tool_calls) {
-        toolCalls.push(...delta.tool_calls);
+        for (const toolCall of delta.tool_calls) {
+          const index = toolCall.index;
+          if (!toolCallsMap.has(index)) {
+            toolCallsMap.set(index, {
+              id: toolCall.id || '',
+              type: 'function',
+              function: {
+                name: toolCall.function?.name || '',
+                arguments: toolCall.function?.arguments || '',
+              },
+            });
+          } else {
+            const existing = toolCallsMap.get(index);
+            if (toolCall.id) existing.id = toolCall.id;
+            if (toolCall.function?.name) existing.function.name = toolCall.function.name;
+            if (toolCall.function?.arguments) existing.function.arguments += toolCall.function.arguments;
+          }
+        }
       }
     }
+
+    const toolCalls = Array.from(toolCallsMap.values());
 
     // Handle tool calls if any
     if (toolCalls.length > 0) {
       const toolResults: any[] = [];
 
       for (const toolCall of toolCalls) {
-        if (!toolCall.function) continue;
+        if (!toolCall.function || !toolCall.function.name) continue;
 
         const toolName = toolCall.function.name;
         const toolArgs = JSON.parse(toolCall.function.arguments || "{}");
