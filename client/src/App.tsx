@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
+
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Switch, Route } from "wouter";
 import { Bot } from "lucide-react";
 import { queryClient } from "./lib/queryClient";
@@ -10,7 +11,6 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { AgentChat } from "@/components/agent/agent-chat";
-import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { useToast } from "@/hooks/use-toast";
 import NotFound from "@/pages/not-found";
@@ -36,6 +36,9 @@ function AppContent() {
   const [messages, setMessages] = useState<any[]>([]);
   const [agentStatus, setAgentStatus] = useState<"online" | "offline" | "processing">("online");
   const [isInitializing, setIsInitializing] = useState(true);
+  const [chatWidth, setChatWidth] = useState(384); // 24rem in pixels
+  const resizeRef = useRef<HTMLDivElement>(null);
+  const isResizing = useRef(false);
 
   // Initialize or load DAO
   useEffect(() => {
@@ -56,13 +59,13 @@ function AppContent() {
           localStorage.setItem("daoId", response.id);
           toast({
             title: "DAO已初始化",
-            description: "欢迎使用DAOgent！您可以通过右侧的AI Agent开始管理您的DAO。",
+            description: "欢迎使用DAOgent!您可以通过右侧的AI Agent开始管理您的DAO。",
           });
         } catch (error) {
           console.error("Failed to initialize DAO:", error);
           toast({
             title: "初始化失败",
-            description: "无法初始化DAO，请刷新页面重试",
+            description: "无法初始化DAO,请刷新页面重试",
             variant: "destructive",
           });
         } finally {
@@ -90,7 +93,7 @@ function AppContent() {
   useEffect(() => {
     const handleSendMessage = (e: CustomEvent) => {
       const { message } = e.detail;
-      handleSendMessage(message);
+      sendMessageMutation.mutate(message);
     };
     
     window.addEventListener('sendAgentMessage', handleSendMessage as EventListener);
@@ -98,6 +101,35 @@ function AppContent() {
       window.removeEventListener('sendAgentMessage', handleSendMessage as EventListener);
     };
   }, [daoId]);
+
+  // Handle resize
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isResizing.current) return;
+      const newWidth = window.innerWidth - e.clientX;
+      setChatWidth(Math.max(320, Math.min(800, newWidth)));
+    };
+
+    const handleMouseUp = () => {
+      isResizing.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, []);
+
+  const handleResizeStart = () => {
+    isResizing.current = true;
+    document.body.style.cursor = 'ew-resize';
+    document.body.style.userSelect = 'none';
+  };
 
   // Send message with streaming support
   const sendMessageMutation = useMutation({
@@ -267,32 +299,32 @@ function AppContent() {
           agentStatus={isConnected ? agentStatus : "offline"}
           pendingActions={0}
         />
-        <ResizablePanelGroup direction="horizontal" className="flex-1">
-          <ResizablePanel defaultSize={daoId ? 70 : 100} minSize={30}>
-            <div className="flex flex-col h-full overflow-hidden">
-              <header className="flex items-center justify-between p-4 border-b bg-background">
-                <SidebarTrigger data-testid="button-sidebar-toggle" />
-                <ThemeToggle />
-              </header>
-              <main className="flex-1 overflow-auto">
-                <Router />
-              </main>
+        <div className="flex flex-col flex-1 overflow-hidden min-w-0" style={{ width: daoId ? `calc(100% - ${chatWidth}px)` : '100%' }}>
+          <header className="flex items-center justify-between p-4 border-b bg-background">
+            <SidebarTrigger data-testid="button-sidebar-toggle" />
+            <ThemeToggle />
+          </header>
+          <main className="flex-1 overflow-auto">
+            <Router />
+          </main>
+        </div>
+        {daoId && (
+          <>
+            <div
+              ref={resizeRef}
+              onMouseDown={handleResizeStart}
+              className="w-1 bg-border hover:bg-primary cursor-ew-resize flex-shrink-0 transition-colors"
+            />
+            <div className="flex-shrink-0" style={{ width: `${chatWidth}px` }}>
+              <AgentChat 
+                messages={messages}
+                onSendMessage={handleSendMessage}
+                isLoading={sendMessageMutation.isPending}
+                agentStatus={isConnected ? agentStatus : "offline"}
+              />
             </div>
-          </ResizablePanel>
-          {daoId && (
-            <>
-              <ResizableHandle withHandle />
-              <ResizablePanel defaultSize={30} minSize={20} maxSize={50}>
-                <AgentChat 
-                  messages={messages}
-                  onSendMessage={handleSendMessage}
-                  isLoading={sendMessageMutation.isPending}
-                  agentStatus={isConnected ? agentStatus : "offline"}
-                />
-              </ResizablePanel>
-            </>
-          )}
-        </ResizablePanelGroup>
+          </>
+        )}
       </div>
     </SidebarProvider>
   );
