@@ -1,4 +1,5 @@
 import { Wallet, Users, FileText, TrendingUp } from "lucide-react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { SetupWizard } from "@/components/dao/setup-wizard";
@@ -40,14 +41,14 @@ export default function Dashboard() {
 
   const handleCreateWallet = async () => {
     if (isCreatingWallet) return;
-    
+
     try {
       setIsCreatingWallet(true);
       const message = "请创建Agent钱包";
-      
+
       // Immediately trigger message display via mutation
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
-      
+
       await apiRequest("POST", "/api/chat/message", {
         daoId,
         message,
@@ -69,7 +70,7 @@ export default function Dashboard() {
 
   const handleSetupMultisig = async () => {
     if (isCreatingSafe) return;
-    
+
     try {
       if (!dao?.agentWalletAddress) {
         toast({ title: "错误", description: "必须先创建Agent钱包", variant: "destructive" });
@@ -78,7 +79,7 @@ export default function Dashboard() {
 
       setIsCreatingSafe(true);
       const message = "请创建Safe多签钱包，部署在Base Sepolia链上。请询问我提供2个以太坊地址作为多签所有者。";
-      
+
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
 
       await apiRequest("POST", "/api/chat/message", {
@@ -102,7 +103,7 @@ export default function Dashboard() {
 
   const handleDeployToken = async () => {
     if (isDeployingToken) return;
-    
+
     try {
       if (!dao?.safeAddress) {
         toast({ title: "错误", description: "必须先设置Safe多签钱包", variant: "destructive" });
@@ -111,7 +112,7 @@ export default function Dashboard() {
 
       setIsDeployingToken(true);
       const message = "请在Base Sepolia链上部署DAO代币，名称为DAO Token，符号为DAO，总供应量为100万，并将50%转入Safe金库";
-      
+
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
 
       await apiRequest("POST", "/api/chat/message", {
