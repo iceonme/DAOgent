@@ -89,15 +89,25 @@ export function SetupWizard({ steps, currentStep, className }: SetupWizardProps)
                 </div>
 
                 {/* Action Button */}
-                {step.action && isActive && !isCompleted && !isInProgress && (
+                {step.action && !isCompleted && (
                   <Button
                     size="sm"
                     onClick={step.action}
                     className="mt-3"
+                    disabled={isInProgress || (!isActive && step.number !== currentStep + 1)}
                     data-testid={`button-step-${step.number}-action`}
                   >
-                    {step.actionLabel || "Continue"}
-                    <ChevronRight className="ml-1 h-4 w-4" />
+                    {isInProgress ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        处理中...
+                      </>
+                    ) : (
+                      <>
+                        {step.actionLabel || "Continue"}
+                        <ChevronRight className="ml-1 h-4 w-4" />
+                      </>
+                    )}
                   </Button>
                 )}
               </div>
