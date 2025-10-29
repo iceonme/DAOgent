@@ -27,7 +27,9 @@ IMPORTANT INSTRUCTIONS:
 2. The format should be like: "请提供2个以太坊地址作为多签钱包的所有者(格式:0x...)"
 3. Wait for the user to provide the addresses before calling the create_safe_multisig tool.
 4. All contracts will be deployed on Base Sepolia network.
-5. Respond in Chinese and be friendly and helpful.`;
+5. Respond in Chinese and be friendly and helpful.
+6. SECURITY: NEVER display private keys to the user. Only show wallet addresses. Private keys are stored securely in the backend.
+7. When a wallet is created, only mention the address, never the private key.`;
   }
 
   async processMessage(daoId: string, userMessage: string): Promise<string> {
@@ -87,7 +89,9 @@ IMPORTANT INSTRUCTIONS:
         const toolArgs = JSON.parse(toolCall.function.arguments);
 
         try {
-          const result = await toolRegistry.execute(toolName, toolArgs);
+          // Inject daoId into tool arguments
+          const toolArgsWithDao = { ...toolArgs, daoId };
+          const result = await toolRegistry.execute(toolName, toolArgsWithDao);
           toolResults.push({
             tool_call_id: toolCall.id,
             role: "tool",
@@ -98,7 +102,7 @@ IMPORTANT INSTRUCTIONS:
           // Emit event
           agentEvents.emit("tool_executed", {
             tool: toolName,
-            params: toolArgs,
+            params: toolArgsWithDao,
             result,
           });
         } catch (error: any) {
@@ -251,7 +255,9 @@ IMPORTANT INSTRUCTIONS:
         const toolArgs = JSON.parse(toolCall.function.arguments || "{}");
 
         try {
-          const result = await toolRegistry.execute(toolName, toolArgs);
+          // Inject daoId into tool arguments
+          const toolArgsWithDao = { ...toolArgs, daoId };
+          const result = await toolRegistry.execute(toolName, toolArgsWithDao);
           toolResults.push({
             tool_call_id: toolCall.id,
             role: "tool",
@@ -261,7 +267,7 @@ IMPORTANT INSTRUCTIONS:
 
           agentEvents.emit("tool_executed", {
             tool: toolName,
-            params: toolArgs,
+            params: toolArgsWithDao,
             result,
           });
         } catch (error: any) {

@@ -57,9 +57,10 @@ function AppContent() {
           const response = await apiRequest("POST", "/api/dao/initialize", { 
             name: "DAOgent" 
           });
-          console.log('DAO created:', response.id);
-          setDaoId(response.id);
-          localStorage.setItem("daoId", response.id);
+          const dao = await response.json();
+          console.log('DAO created:', dao.id);
+          setDaoId(dao.id);
+          localStorage.setItem("daoId", dao.id);
           toast({
             title: "DAO已初始化",
             description: "欢迎使用DAOgent!您可以通过右侧的AI Agent开始管理您的DAO。",
@@ -137,6 +138,10 @@ function AppContent() {
   // Send message with streaming support
   const sendMessageMutation = useMutation({
     mutationFn: async (message: string) => {
+      if (!daoId) {
+        throw new Error("DAO not initialized");
+      }
+      
       // First save user message
       await apiRequest("POST", "/api/chat/message", {
         daoId,

@@ -72,8 +72,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   agentEvents.on('system_notification', (data) => {
+    // Broadcast with the actual event type from the notification
     broadcastToDao(data.daoId, {
-      type: 'system_event',
+      type: data.event.type, // Use the actual event type (workflow_updated, etc.)
       data: data.event,
       timestamp: new Date().toISOString(),
     });
