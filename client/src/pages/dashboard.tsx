@@ -37,58 +37,71 @@ export default function Dashboard() {
   const handleCreateWallet = async () => {
     try {
       // Send message to Agent to create wallet
-      await apiRequest("POST", "/api/chat/message", {
+      const result = await apiRequest("POST", "/api/chat/message", {
         daoId,
         message: "请创建Agent钱包",
       });
+      
+      // Invalidate queries to refresh data
+      queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
+      
       toast({ 
         title: "已发送请求", 
         description: "Agent正在为您创建钱包，请在右侧聊天界面查看进度" 
       });
     } catch (error: any) {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
+      toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
 
   const handleSetupMultisig = async () => {
     try {
       if (!dao?.agentWalletAddress) {
-        toast({ title: "Error", description: "Agent wallet must be created first", variant: "destructive" });
+        toast({ title: "错误", description: "必须先创建Agent钱包", variant: "destructive" });
         return;
       }
 
       // Send message to Agent to setup multisig
-      await apiRequest("POST", "/api/chat/message", {
+      const result = await apiRequest("POST", "/api/chat/message", {
         daoId,
-        message: "请创建Safe多签钱包，需要2个用户地址和Agent地址，签名阈值为2",
+        message: "请创建Safe多签钱包，部署在Base Sepolia链上。请询问我提供2个以太坊地址作为多签所有者。",
       });
+      
+      queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
+      
       toast({ 
         title: "已发送请求", 
         description: "Agent会询问您提供多签地址，请在右侧聊天界面输入" 
       });
     } catch (error: any) {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
+      toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
 
   const handleDeployToken = async () => {
     try {
       if (!dao?.safeAddress) {
-        toast({ title: "Error", description: "Safe multisig must be set up first", variant: "destructive" });
+        toast({ title: "错误", description: "必须先设置Safe多签钱包", variant: "destructive" });
         return;
       }
 
       // Send message to Agent to deploy token
-      await apiRequest("POST", "/api/chat/message", {
+      const result = await apiRequest("POST", "/api/chat/message", {
         daoId,
-        message: "请部署DAO代币，名称为DAO Token，符号为DAO，总供应量为100万，并将50%转入Safe金库",
+        message: "请在Base Sepolia链上部署DAO代币，名称为DAO Token，符号为DAO，总供应量为100万，并将50%转入Safe金库",
       });
+      
+      queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
+      
       toast({ 
         title: "已发送请求", 
         description: "Agent正在为您部署代币，请在右侧聊天界面查看进度" 
       });
     } catch (error: any) {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
+      toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
 
