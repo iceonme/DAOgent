@@ -46,13 +46,8 @@ export default function Dashboard() {
       setIsCreatingWallet(true);
       const message = "请创建Agent钱包";
 
-      // Immediately trigger message display via mutation
+      // Trigger message via custom event (will use streaming)
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
-
-      await apiRequest("POST", "/api/chat/message", {
-        daoId,
-        message,
-      });
 
       queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
       queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
@@ -82,11 +77,6 @@ export default function Dashboard() {
 
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
 
-      await apiRequest("POST", "/api/chat/message", {
-        daoId,
-        message,
-      });
-
       queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
       queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });
 
@@ -114,11 +104,6 @@ export default function Dashboard() {
       const message = "请在Base Sepolia链上部署DAO代币，名称为DAO Token，符号为DAO，总供应量为100万，并将50%转入Safe金库";
 
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
-
-      await apiRequest("POST", "/api/chat/message", {
-        daoId,
-        message,
-      });
 
       queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
       queryClient.invalidateQueries({ queryKey: ["/api/chat/history", daoId] });

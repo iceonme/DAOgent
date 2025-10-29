@@ -134,7 +134,13 @@ function AppContent() {
   // Send message with streaming support
   const sendMessageMutation = useMutation({
     mutationFn: async (message: string) => {
-      // Use EventSource for streaming
+      // First save user message
+      await apiRequest("POST", "/api/chat/message", {
+        daoId,
+        message,
+      });
+
+      // Then use EventSource for streaming response
       return new Promise((resolve, reject) => {
         const eventSource = new EventSource(
           `/api/chat/stream?daoId=${daoId}&message=${encodeURIComponent(message)}`
