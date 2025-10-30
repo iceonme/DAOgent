@@ -77,6 +77,7 @@ RULES:
     // Handle tool calls
     if (assistantMessage.tool_calls && assistantMessage.tool_calls.length > 0) {
       const toolResults: any[] = [];
+      let toolMetadata: any = null; // Capture signature-related metadata
 
       for (const toolCall of assistantMessage.tool_calls) {
         if (toolCall.type !== 'function' || !toolCall.function) continue;
@@ -93,6 +94,17 @@ RULES:
             name: toolName,
             content: JSON.stringify(result),
           });
+
+          // Capture signature-related metadata for frontend display
+          if (result && (result.signatureLink || result.qrCode)) {
+            toolMetadata = {
+              signatureLink: result.signatureLink,
+              qrCode: result.qrCode,
+              requestId: result.requestId,
+              transactionId: result.transactionId,
+              toolName,
+            };
+          }
 
           // Emit event
           agentEvents.emit("tool_executed", {
@@ -123,7 +135,7 @@ RULES:
 
       const finalMessage = finalResponse.choices[0]?.message?.content || "I apologize, but I couldn't process that request.";
 
-      // Save assistant message with tool calls
+      // Save assistant message with tool calls and metadata
       await storage.createChatMessage({
         daoId,
         role: "assistant",
@@ -140,7 +152,7 @@ RULES:
             return { name: '', arguments: '' };
           })
           .filter(tc => tc.name),
-        metadata: undefined,
+        metadata: toolMetadata, // Include signature metadata for frontend
       });
 
       // Promote processingStep to setupStep after message is fully saved
@@ -287,6 +299,7 @@ RULES:
     // Handle tool calls if any
     if (toolCalls.length > 0) {
       const toolResults: any[] = [];
+      let toolMetadata: any = null; // Capture signature-related metadata
 
       for (const toolCall of toolCalls) {
         if (!toolCall.function || !toolCall.function.name) continue;
@@ -304,6 +317,17 @@ RULES:
             name: toolName,
             content: JSON.stringify(result),
           });
+
+          // Capture signature-related metadata for frontend display
+          if (result && (result.signatureLink || result.qrCode)) {
+            toolMetadata = {
+              signatureLink: result.signatureLink,
+              qrCode: result.qrCode,
+              requestId: result.requestId,
+              transactionId: result.transactionId,
+              toolName,
+            };
+          }
 
           agentEvents.emit("tool_executed", {
             tool: toolName,
@@ -341,7 +365,7 @@ RULES:
         }
       }
 
-      // Save assistant message
+      // Save assistant message with metadata
       await storage.createChatMessage({
         daoId,
         role: "assistant",
@@ -352,7 +376,7 @@ RULES:
             name: tc.function!.name,
             arguments: tc.function!.arguments,
           })),
-        metadata: undefined,
+        metadata: toolMetadata, // Include signature metadata for frontend
       });
 
       // After agent message is fully saved, promote processingStep to setupStep

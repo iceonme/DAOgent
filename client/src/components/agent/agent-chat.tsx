@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { SignatureCard } from "@/components/signature/signature-card";
 import { cn } from "@/lib/utils";
 
 interface Message {
@@ -13,6 +14,13 @@ interface Message {
   content: string;
   timestamp: string;
   toolCalls?: any[];
+  metadata?: {
+    signatureLink?: string;
+    qrCode?: string;
+    requestId?: string;
+    transactionId?: string;
+    toolName?: string;
+  };
 }
 
 interface AgentChatProps {
@@ -133,6 +141,19 @@ export function AgentChat({ messages, onSendMessage, isLoading = false, agentSta
                             🔧 {tool.name}
                           </Badge>
                         ))}
+                      </div>
+                    )}
+                    {message.metadata?.signatureLink && (
+                      <div className="mt-2 max-w-[85%]">
+                        <SignatureCard
+                          signatureLink={message.metadata.signatureLink}
+                          qrCode={message.metadata.qrCode}
+                          title={
+                            message.metadata.toolName === 'request_admin_signature' 
+                              ? 'Admin Authorization Required'
+                              : 'Multisig Signature Required'
+                          }
+                        />
                       </div>
                     )}
                     <p className="text-xs text-muted-foreground px-1">
