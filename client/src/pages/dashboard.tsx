@@ -21,6 +21,9 @@ export default function Dashboard() {
   const [walletBalance, setWalletBalance] = useState<string>("");
   const [provider, setProvider] = useState<ethers.BrowserProvider | null>(null);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
+  
+  // Track which step is currently being processed by Agent
+  const [processingStep, setProcessingStep] = useState<number | null>(null);
 
   // Fetch DAO data without polling (WebSocket will handle updates)
   const { data: dao, isLoading: isDaoLoading } = useQuery<Dao>({
@@ -42,6 +45,14 @@ export default function Dashboard() {
 
   const isInitialized = dao?.isInitialized || false;
   const currentStep = dao?.setupStep || 0;
+  
+  // Clear processingStep when currentStep changes (Agent completed the task)
+  useEffect(() => {
+    if (processingStep !== null && currentStep >= processingStep) {
+      console.log(`[Setup Progress] Step ${processingStep} completed, clearing processing state`);
+      setProcessingStep(null);
+    }
+  }, [currentStep, processingStep]);
 
   // Check existing wallet connection on page load (silent check, no MetaMask popup)
   useEffect(() => {
@@ -527,6 +538,9 @@ export default function Dashboard() {
       const message = "请创建Agent钱包";
       console.log('Dispatching CustomEvent with message:', message);
 
+      // Mark step 1 as processing
+      setProcessingStep(1);
+
       toast({
         title: "正在发送请求",
         description: "Agent正在为您创建钱包..."
@@ -537,6 +551,7 @@ export default function Dashboard() {
       console.log('CustomEvent dispatched successfully');
     } catch (error: any) {
       console.error('handleCreateWallet error:', error);
+      setProcessingStep(null); // Clear processing state on error
       toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
@@ -567,6 +582,9 @@ export default function Dashboard() {
       // Auto-include admin and agent wallet, only need one more address
       const message = `请创建Safe多签钱包,部署在Base Sepolia链上。所有者地址包括：管理员地址 ${userAddress} 和 Agent地址 ${dao.agentWalletAddress}。请询问我提供1个额外的以太坊地址作为第三个所有者。阈值设置为2。`;
 
+      // Mark step 2 as processing
+      setProcessingStep(2);
+
       toast({
         title: "正在发送请求",
         description: "Agent会询问您提供额外的地址..."
@@ -574,6 +592,7 @@ export default function Dashboard() {
 
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
     } catch (error: any) {
+      setProcessingStep(null); // Clear processing state on error
       toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
@@ -603,6 +622,9 @@ export default function Dashboard() {
 
       const message = "请部署DAO治理代币，代币名称为'DAOgent Token'，符号为'DGT'，总供应量为1000000";
 
+      // Mark step 3 as processing
+      setProcessingStep(3);
+
       toast({
         title: "正在发送请求",
         description: "Agent正在为您部署代币..."
@@ -610,8 +632,16 @@ export default function Dashboard() {
 
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
     } catch (error: any) {
+      setProcessingStep(null); // Clear processing state on error
       toast({ title: "错误", description: error.message, variant: "destructive" });
     }
+  };
+
+  // Helper function to determine step status
+  const getStepStatus = (stepNumber: number): "pending" | "in_progress" | "completed" | "failed" => {
+    if (processingStep === stepNumber) return "in_progress";
+    if (currentStep >= stepNumber) return "completed";
+    return "pending";
   };
 
   const setupSteps = [
@@ -621,28 +651,28 @@ export default function Dashboard() {
       description: walletAddress
         ? `管理员钱包已连接: ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)} - 点击按钮创建Agent钱包`
         : "点击按钮将自动连接您的钱包并创建Agent钱包",
-      status: currentStep >= 1 ? "completed" as const : "pending" as const,
+      status: getStepStatus(1),
       action: handleCreateWallet,
       actionLabel: walletAddress ? "创建Agent钱包" : "连接钱包并创建",
-      disabled: currentStep >= 1, // Disable if already completed
+      disabled: currentStep >= 1 || processingStep !== null, // Disable if already completed or any step is processing
     },
     {
       number: 2,
       title: "设置 Safe 多签钱包",
       description: "配置多签钱包(2个用户 + Agent,阈值:2),部署在 Base Sepolia 链上",
-      status: currentStep >= 2 ? "completed" as const : "pending" as const,
+      status: getStepStatus(2),
       action: handleSetupMultisig,
       actionLabel: "发送请求给Agent",
-      disabled: currentStep < 1 || currentStep >= 2, // Disable if not ready or already completed
+      disabled: currentStep < 1 || currentStep >= 2 || processingStep !== null, // Disable if not ready, already completed, or any step is processing
     },
     {
       number: 3,
       title: "部署 DAO 代币",
       description: "在 Base Sepolia 上发行DAO代币(UUPS代理),将50%转入金库",
-      status: currentStep >= 3 ? "completed" as const : "pending" as const,
+      status: getStepStatus(3),
       action: handleDeployToken,
       actionLabel: "发送请求给Agent",
-      disabled: currentStep < 2 || currentStep >= 3, // Disable if not ready or already completed
+      disabled: currentStep < 2 || currentStep >= 3 || processingStep !== null, // Disable if not ready, already completed, or any step is processing
     },
   ];
 
