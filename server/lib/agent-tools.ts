@@ -2,7 +2,7 @@ import { ethers } from "ethers";
 import { toolRegistry } from "./tool-registry";
 import { storage } from "../storage";
 import { EventEmitter } from "events";
-import { deploySafeMultisig, deployERC20Token } from "./blockchain";
+import { deploySafeMultisig, deployERC20Token, getSigner } from "./blockchain";
 
 export const agentEvents = new EventEmitter();
 

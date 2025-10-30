@@ -143,6 +143,9 @@ RULES:
         metadata: undefined,
       });
 
+      // Promote processingStep to setupStep after message is fully saved
+      await this.promoteProcessingStep(daoId);
+
       return finalMessage;
     }
 
@@ -157,7 +160,41 @@ RULES:
       metadata: undefined,
     });
 
+    // Promote processingStep to setupStep after message is fully saved
+    await this.promoteProcessingStep(daoId);
+
     return content;
+  }
+
+  /**
+   * Promote processingStep to setupStep after Agent completes responding
+   * This implements the two-phase state management:
+   * 1. Tool execution sets processingStep (UI shows "in_progress")
+   * 2. After message save, promote to setupStep (UI shows "completed")
+   */
+  private async promoteProcessingStep(daoId: string): Promise<void> {
+    const dao = await storage.getDao(daoId);
+    if (!dao || dao.processingStep === null || dao.processingStep === undefined) {
+      // No processing step to promote
+      return;
+    }
+
+    console.log(`[State Promotion] Promoting processingStep ${dao.processingStep} → setupStep`);
+
+    // Promote processing step to setup step and clear processing step
+    await storage.updateDao(daoId, {
+      setupStep: dao.processingStep,
+      processingStep: null,
+    });
+
+    // Mark as initialized if final step is complete
+    if (dao.processingStep >= 4) {
+      await storage.updateDao(daoId, {
+        isInitialized: true,
+      });
+    }
+
+    console.log(`[State Promotion] DAO step updated: setupStep=${dao.processingStep}, processingStep=null`);
   }
 
   async notifyAgent(daoId: string, event: { type: string; title: string; description?: string; data?: any }): Promise<void> {
@@ -332,24 +369,6 @@ RULES:
 
       // Promote processingStep if any
       await this.promoteProcessingStep(daoId);
-    }
-  }
-
-  private async promoteProcessingStep(daoId: string): Promise<void> {
-    const dao = await storage.getDao(daoId);
-    if (dao && dao.processingStep !== null && dao.processingStep !== undefined) {
-      const updates: any = {
-        setupStep: dao.processingStep,
-        processingStep: null, // Clear processingStep
-      };
-      
-      // If this was the final step (step 4), mark as initialized
-      if (dao.processingStep === 4) {
-        updates.isInitialized = true;
-      }
-      
-      await storage.updateDao(daoId, updates);
-      console.log(`[AgentService] Promoted processingStep ${dao.processingStep} to setupStep`);
     }
   }
 }

@@ -505,29 +505,8 @@ export default function Dashboard() {
     console.log('handleCreateWallet called');
     console.log('Current walletAddress:', walletAddress);
 
-    let userAddress = walletAddress;
-
-    // Check if wallet is connected, if not, connect it automatically
-    if (!userAddress) {
-      console.log('Wallet not connected, attempting to connect...');
-      toast({
-        title: "正在连接钱包",
-        description: "请在MetaMask中批准连接请求"
-      });
-
-      const result = await connectWallet();
-      console.log('Connect result:', result);
-
-      if (!result.success || !result.address) {
-        console.log('User cancelled or connection failed');
-        return; // User cancelled or connection failed
-      }
-
-      // Use the returned address immediately
-      userAddress = result.address;
-      console.log('Wallet connected, address:', userAddress);
-    }
-
+    // Creating Agent wallet doesn't require user wallet connection
+    // Agent wallet is created on the backend
     try {
       const message = "请创建Agent钱包";
       console.log('Dispatching CustomEvent with message:', message);
