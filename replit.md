@@ -60,7 +60,8 @@ All DAO operations implemented as callable tools:
 - `create_agent_wallet` - Generate Agent's Ethereum wallet
 - `create_safe_multisig` - Deploy Safe multisig contract
 - `deploy_dao_token` - Deploy ERC20 token and transfer to Safe treasury
-- `create_transfer_proposal` - Initiate multisig transfer
+- `create_transfer_proposal` - Initiate multisig transfer with QR code
+- `request_admin_signature` - Request single admin authorization with QR code
 - `sign_transaction` - Sign pending multisig transaction
 - `get_treasury_balance` - Query Safe treasury assets
 - `get_dao_status` - Retrieve current DAO state
@@ -98,6 +99,11 @@ All DAO operations implemented as callable tools:
 ### Treasury
 - `GET /api/treasury/:safeAddress/balance` - Get treasury assets
 - `GET /api/treasury/:safeAddress/transactions` - Transaction history
+
+### Signature Requests
+- `POST /api/signature-requests` - Create signature request
+- `GET /api/signature-requests/:id` - Get signature request details
+- `GET /api/signature-requests/slug/:slug` - Get signature request by slug
 
 ### Tools
 - `POST /api/tools/execute` - Execute Agent tool
@@ -171,6 +177,47 @@ Implemented two-phase state synchronization to prevent race conditions between A
 - No race conditions: Agent finishes speaking before UI shows completion
 - User sees real-time progress: "processing" → "completed" transition
 - Backend-managed state: no frontend state synchronization issues
+
+### Signature Request System with QR Codes (October 30, 2025)
+**Unified Signature Workflow Architecture**
+
+Implemented reusable signature request system supporting both admin (single signer) and multisig (multiple signers) authorization flows:
+
+**Backend Components**:
+- **Signature Utilities** (`server/lib/signature-utils.ts`): Centralized functions for generating slugs, URLs, and QR codes
+  - `generateSlug()`: Creates unique 12-character identifier using nanoid
+  - `generateSignatureUrl(slug)`: Constructs full URL based on Replit domain
+  - `generateQRCode(url)`: Generates QR code as data URL using qrcode npm package
+  - `createExpirationDate(hours)`: Calculates expiration timestamp
+- **Storage Layer**: CRUD operations for signatureRequest records in memory storage
+- **Agent Tools**:
+  - `request_admin_signature`: For single admin authorization (24-hour default expiry)
+  - `create_transfer_proposal`: Refactored to use shared signature utilities, generates QR for multisig (5-hour expiry)
+- **Metadata Propagation** (`server/lib/agent-service.ts`): Both streaming and non-streaming paths capture tool results containing `signatureLink`/`qrCode` and save to `message.metadata`
+
+**Frontend Components**:
+- **SignatureCard** (`client/src/components/signature/signature-card.tsx`):
+  - Displays 192x192px QR code image
+  - Copy link and open link buttons with toast feedback
+  - Responsive card layout with proper spacing
+  - Shows signature URL in monospace font
+- **AgentChat Integration**: Detects `message.metadata.signatureLink` and renders SignatureCard inline
+  - Dynamic title based on `toolName` (admin vs multisig)
+  - Defensive check ensures signatureLink exists before rendering
+
+**User Flow**:
+1. User requests signature via natural language
+2. Agent calls appropriate tool (admin or multisig)
+3. Tool generates unique slug/URL/QR code and stores signatureRequest
+4. Agent service captures metadata and saves to chat message
+5. Frontend displays interactive QR code card in chat
+6. User scans QR or clicks link to sign on dedicated page
+
+**Benefits**:
+- Zero code duplication: Both admin and multisig share signature utilities
+- Enhanced UX: QR codes enable mobile signing without manual link copying
+- Consistent data model: Single signatureRequest schema with type discrimination
+- Frontend-ready: Metadata pipeline ensures chat UI has all display data
 
 ### Wallet Connection UX (October 2025)
 Optimized wallet connection flow for seamless user experience:
