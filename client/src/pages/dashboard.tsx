@@ -242,21 +242,7 @@ export default function Dashboard() {
   const handleCreateWallet = async () => {
     // Check if wallet is connected, if not, connect it automatically
     if (!walletAddress) {
-      toast({
-        title: "正在连接钱包",
-        description: "请在弹出的窗口中确认连接"
-      });
       await connectWallet();
-      // Wait a bit for wallet to connect
-      setTimeout(() => {
-        if (!walletAddress) {
-          toast({
-            title: "连接失败",
-            description: "请确保您已安装MetaMask并授权连接",
-            variant: "destructive"
-          });
-        }
-      }, 1000);
       return;
     }
     try {
@@ -282,20 +268,7 @@ export default function Dashboard() {
       }
 
       if (!walletAddress) {
-        toast({
-          title: "正在连接钱包",
-          description: "请在弹出的窗口中确认连接"
-        });
         await connectWallet();
-        setTimeout(() => {
-          if (!walletAddress) {
-            toast({
-              title: "连接失败",
-              description: "请确保您已安装MetaMask并授权连接",
-              variant: "destructive"
-            });
-          }
-        }, 1000);
         return;
       }
 
@@ -321,20 +294,7 @@ export default function Dashboard() {
       }
 
       if (!walletAddress) {
-        toast({
-          title: "正在连接钱包",
-          description: "请在弹出的窗口中确认连接",
-        });
         await connectWallet();
-        setTimeout(() => {
-          if (!walletAddress) {
-            toast({
-              title: "连接失败",
-              description: "请确保您已安装MetaMask并授权连接",
-              variant: "destructive"
-            });
-          }
-        }, 1000);
         return;
       }
 
