@@ -124,11 +124,25 @@ All DAO operations implemented as callable tools:
 ### Wallet Connection UX (October 2025)
 Optimized wallet connection flow for seamless user experience:
 - **Auto-detection on page load**: Silent check using `eth_accounts` (no MetaMask popup)
+  - 10-second timeout protection to prevent UI hanging on slow/unavailable RPCs
+  - Cleanup function ensures no state leaks on component unmount
+  - Cancellation checks prevent stale updates after timeout
 - **Smart UI updates**: Header displays wallet address/balance when connected, or "Connect Wallet" button when not
 - **Dynamic step descriptions**: Setup wizard step 1 shows admin wallet status
 - **One-click workflow**: Connect → Send request → Auto-update → Next step
 - **Network validation**: Auto-switch to Base Sepolia (chainId: 84532) with user-friendly warnings
+  - Balance automatically refreshed after network switch (wallet_switchEthereumChain)
+  - Balance updated after adding new network (wallet_addEthereumChain)
+  - Network verification ensures correct chain after switch
 - **Duplicate request prevention**: Guards against MetaMask -32002 errors using `isConnecting` state
+- **Robust timeout protection**:
+  - Auto-detection: 10-second timeout with detailed logging
+  - Manual connection: 30-second timeout with automatic state cleanup
+  - All error paths properly reset `isConnecting` to prevent permanent blocking
+- **Comprehensive error handling**: 
+  - User rejection (code 4001) - silent, no toast
+  - Duplicate requests (code -32002) - friendly reminder
+  - Network errors - specific user guidance
 
 ### WebSocket Event System
 The application uses WebSocket for real-time bidirectional communication:
