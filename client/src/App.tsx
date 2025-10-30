@@ -55,6 +55,7 @@ function AppContent() {
           const dao = await response.json();
           console.log('Using existing default DAO:', dao.id);
           setDaoId(DEFAULT_DAO_ID);
+          localStorage.setItem("daoId", DEFAULT_DAO_ID);
         } else {
           // Create default DAO
           console.log('Creating default DAO with ID:', DEFAULT_DAO_ID);
@@ -71,6 +72,7 @@ function AppContent() {
           const dao = await createResponse.json();
           console.log('Default DAO created:', dao.id);
           setDaoId(DEFAULT_DAO_ID);
+          localStorage.setItem("daoId", DEFAULT_DAO_ID);
           toast({
             title: "DAO已初始化",
             description: "欢迎使用DAOgent!您可以通过右侧的AI Agent开始管理您的DAO。",
@@ -85,6 +87,7 @@ function AppContent() {
         });
         // Set a fallback ID to prevent undefined
         setDaoId(DEFAULT_DAO_ID);
+        localStorage.setItem("daoId", DEFAULT_DAO_ID);
       } finally {
         setIsInitializing(false);
       }
