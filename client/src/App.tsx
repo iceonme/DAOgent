@@ -59,37 +59,19 @@ function AppContent() {
       if (isMounted) setIsInitializing(true);
       
       try {
-        // Check if DAO exists using fetch (not apiRequest) to handle 404 gracefully
-        console.log('Checking for DAO:', DEFAULT_DAO_ID);
-        const response = await fetch(`/api/dao/${DEFAULT_DAO_ID}`, {
-          credentials: "include",
+        // First, try to initialize/get DAO in one call
+        console.log('Initializing DAO:', DEFAULT_DAO_ID);
+        const createResponse = await apiRequest("POST", "/api/dao/initialize", { 
+          name: "DAOgent",
+          id: DEFAULT_DAO_ID
         });
         
-        if (response.ok) {
-          const dao = await response.json();
-          console.log('Using existing default DAO:', dao.id);
-          if (isMounted) {
-            setDaoId(DEFAULT_DAO_ID);
-            localStorage.setItem("daoId", DEFAULT_DAO_ID);
-          }
-        } else if (response.status === 404) {
-          // DAO doesn't exist, create it silently (this is expected on first visit)
-          console.log('Creating default DAO with ID:', DEFAULT_DAO_ID);
-          const createResponse = await apiRequest("POST", "/api/dao/initialize", { 
-            name: "DAOgent",
-            id: DEFAULT_DAO_ID
-          });
-          
-          const dao = await createResponse.json();
-          console.log('Default DAO created:', dao.id);
-          if (isMounted) {
-            setDaoId(DEFAULT_DAO_ID);
-            localStorage.setItem("daoId", DEFAULT_DAO_ID);
-          }
-          // Don't show toast on initial creation to avoid noise
-        } else {
-          // Unexpected error status
-          throw new Error(`Unexpected response status: ${response.status}`);
+        const dao = await createResponse.json();
+        console.log('DAO initialized:', dao.id);
+        
+        if (isMounted) {
+          setDaoId(DEFAULT_DAO_ID);
+          localStorage.setItem("daoId", DEFAULT_DAO_ID);
         }
       } catch (error) {
         console.error("Failed to initialize DAO:", error);
