@@ -12,7 +12,7 @@ interface Message {
   id: string;
   role: "user" | "assistant" | "system";
   content: string;
-  timestamp: string;
+  createdAt: string;
   toolCalls?: any[];
   metadata?: {
     signatureLink?: string;
@@ -157,7 +157,7 @@ export function AgentChat({ messages, onSendMessage, isLoading = false, agentSta
                       </div>
                     )}
                     <p className="text-xs text-muted-foreground px-1">
-                      {new Date(message.timestamp).toLocaleTimeString()}
+                      {new Date(message.createdAt).toLocaleTimeString()}
                     </p>
                   </div>
                 </div>
