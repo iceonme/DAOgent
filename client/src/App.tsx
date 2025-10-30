@@ -17,6 +17,7 @@ import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Treasury from "@/pages/treasury";
 import Settings from "@/pages/settings";
+import Sign from "@/pages/sign";
 import { apiRequest } from "./lib/queryClient";
 
 function Router() {
@@ -25,6 +26,7 @@ function Router() {
       <Route path="/" component={Dashboard} />
       <Route path="/treasury" component={Treasury} />
       <Route path="/settings" component={Settings} />
+      <Route path="/sign/:txId" component={Sign} />
       <Route component={NotFound} />
     </Switch>
   );
