@@ -274,29 +274,41 @@ export default function Dashboard() {
     console.log('handleCreateWallet called');
     console.log('Current walletAddress:', walletAddress);
     
+    let userAddress = walletAddress;
+    
     // Check if wallet is connected, if not, connect it automatically
-    if (!walletAddress) {
+    if (!userAddress) {
       console.log('Wallet not connected, attempting to connect...');
-      const connected = await connectWallet();
-      console.log('Connect result:', connected);
-      if (!connected) {
+      toast({
+        title: "正在连接钱包",
+        description: "请在MetaMask中批准连接请求"
+      });
+      
+      const result = await connectWallet();
+      console.log('Connect result:', result);
+      
+      if (!result.success || !result.address) {
         console.log('User cancelled or connection failed');
         return; // User cancelled or connection failed
       }
+      
+      // Use the returned address immediately
+      userAddress = result.address;
+      console.log('Wallet connected, address:', userAddress);
     }
     
     try {
       const message = "请创建Agent钱包";
       console.log('Dispatching CustomEvent with message:', message);
 
+      toast({
+        title: "正在发送请求",
+        description: "Agent正在为您创建钱包..."
+      });
+
       // Trigger message via custom event (will use streaming)
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
       console.log('CustomEvent dispatched successfully');
-
-      toast({ 
-        title: "已发送请求", 
-        description: "Agent正在为您创建钱包，请在右侧聊天界面查看进度" 
-      });
     } catch (error: any) {
       console.error('handleCreateWallet error:', error);
       toast({ title: "错误", description: error.message, variant: "destructive" });
