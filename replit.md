@@ -28,7 +28,11 @@ DAOgent is a conversational DAO management system powered by AI Agent based on t
 ### 1. DAO Initialization Wizard (3-Step Flow)
 - Step 1: Agent generates its own wallet address
 - Step 2: Create Safe multisig wallet (2 users + Agent, threshold: 2)
-- Step 3: Deploy DAO token with UUPS proxy, transfer 50% to Safe treasury
+- Step 3: Deploy DAO token and transfer 100% supply to Safe treasury
+  - Agent deploys ERC20 token contract
+  - Agent immediately transfers all tokens to Safe address
+  - Safe owns 100% of token supply for proper DAO governance
+  - All token distributions require multisig approval
 
 ### 2. AI Agent Chat Interface
 - Natural language interaction for all DAO operations
@@ -55,7 +59,7 @@ DAOgent is a conversational DAO management system powered by AI Agent based on t
 All DAO operations implemented as callable tools:
 - `create_agent_wallet` - Generate Agent's Ethereum wallet
 - `create_safe_multisig` - Deploy Safe multisig contract
-- `deploy_dao_token` - Deploy ERC20 token with UUPS proxy
+- `deploy_dao_token` - Deploy ERC20 token and transfer to Safe treasury
 - `create_transfer_proposal` - Initiate multisig transfer
 - `sign_transaction` - Sign pending multisig transaction
 - `get_treasury_balance` - Query Safe treasury assets
@@ -120,6 +124,23 @@ All DAO operations implemented as callable tools:
 - ethers.js 6
 
 ## Development Notes
+
+### Token Deployment Architecture (October 2025)
+**Design Decision: Safe-Owned Token Supply**
+- Tokens are deployed by Agent wallet then immediately transferred to Safe
+- Safe multisig owns 100% of token supply for proper DAO governance
+- All token distributions require threshold signatures (prevents unilateral actions)
+- Rationale: Safe cannot deploy contracts directly (no CREATE opcode), so Agent deploys then transfers ownership
+- Alternative considered: Agent keeps 50% - Rejected due to centralization risk
+
+### Multisig Signature Workflow (October 2025)
+**Distributed Signing via Shareable Links**
+- Transaction proposals generate unique `/sign/:txId` links
+- Links can be shared with other Safe owners for async signing
+- Each owner verifies transaction details before signing
+- Signature progress tracked in real-time (X/Y signed)
+- When threshold reached, Agent auto-signs to execute
+- UI shows: transaction details, signature status, wallet verification
 
 ### Wallet Connection UX (October 2025)
 Optimized wallet connection flow for seamless user experience:

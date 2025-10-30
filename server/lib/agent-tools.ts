@@ -196,7 +196,7 @@ toolRegistry.register({
 toolRegistry.register({
   definition: {
     name: "deploy_dao_token",
-    description: "Deploy a DAO token with UUPS proxy pattern and transfer 50% initial supply to Safe treasury",
+    description: "Deploy a DAO token and transfer all supply to Safe treasury for DAO governance",
     parameters: {
       type: "object",
       properties: {
@@ -214,7 +214,7 @@ toolRegistry.register({
         },
         safeAddress: {
           type: "string",
-          description: "Safe multisig address to receive 50% of supply",
+          description: "Safe multisig address to receive all token supply",
         },
       },
       required: ["name", "symbol", "totalSupply", "safeAddress"],
@@ -231,15 +231,29 @@ toolRegistry.register({
     }
 
     // Deploy ERC20 token to blockchain
-    const { tokenAddress, txHash } = await deployERC20Token({
+    const { tokenAddress, txHash: deployTxHash } = await deployERC20Token({
       name,
       symbol,
       totalSupply,
       deployerPrivateKey: dao.agentPrivateKey,
     });
 
-    // Calculate half supply for Safe treasury (note: in real implementation, you'd transfer this)
-    const halfSupply = BigInt(totalSupply) / BigInt(2);
+    console.log(`Token deployed at ${tokenAddress}, now transferring to Safe...`);
+
+    // Transfer all tokens to Safe treasury
+    const signer = await getSigner(dao.agentPrivateKey);
+    const tokenContract = new ethers.Contract(
+      tokenAddress,
+      ["function transfer(address to, uint256 amount) returns (bool)"],
+      signer
+    );
+
+    // Transfer all tokens to Safe
+    const transferTx = await tokenContract.transfer(safeAddress, totalSupply);
+    console.log(`Transfer transaction sent: ${transferTx.hash}`);
+    
+    const transferReceipt = await transferTx.wait();
+    console.log(`✅ All tokens transferred to Safe. Block: ${transferReceipt?.blockNumber}`);
 
     // Update DAO with token info and mark as initialized
     await storage.updateDao(params.daoId, {
@@ -257,7 +271,7 @@ toolRegistry.register({
       event: {
         type: "workflow_updated",
         title: "DAO Token 已部署",
-        description: `Token ${symbol} 地址: ${tokenAddress}\n交易: ${txHash}`,
+        description: `Token ${symbol} 地址: ${tokenAddress}\n部署交易: ${deployTxHash}\n转移交易: ${transferTx.hash}\n所有代币已转入 Safe 金库`,
       },
     });
 
@@ -266,9 +280,10 @@ toolRegistry.register({
       name,
       symbol,
       totalSupply,
-      txHash,
-      initialSupplyToSafe: halfSupply.toString(),
-      message: `Token ${symbol} deployed at ${tokenAddress}. TX: ${txHash}. Initial supply: ${ethers.formatUnits(totalSupply, 18)} tokens (deployer receives all, Safe transfer pending).`,
+      deployTxHash,
+      transferTxHash: transferTx.hash,
+      safeAddress,
+      message: `Token ${symbol} deployed at ${tokenAddress} and all ${ethers.formatUnits(totalSupply, 18)} tokens transferred to Safe treasury at ${safeAddress}. Deploy TX: ${deployTxHash}, Transfer TX: ${transferTx.hash}. Safe now owns 100% of token supply.`,
     };
   },
 });
