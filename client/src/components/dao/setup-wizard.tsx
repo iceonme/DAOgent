@@ -95,10 +95,10 @@ export function SetupWizard({ steps, currentStep, className }: SetupWizardProps)
                     size="sm"
                     onClick={step.action}
                     className="mt-3"
-                    disabled={isInProgress || (!isActive && step.number !== currentStep + 1) || step.disabled}
+                    disabled={step.disabled || isCompleted}
                     data-testid={`button-step-${step.number}-action`}
                   >
-                    {isInProgress ? (
+                    {(step.disabled && !isCompleted) ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                         处理中...
