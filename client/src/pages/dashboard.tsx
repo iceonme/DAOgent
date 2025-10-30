@@ -43,6 +43,45 @@ export default function Dashboard() {
   const isInitialized = dao?.isInitialized || false;
   const currentStep = dao?.setupStep || 0;
 
+  // Check existing wallet connection on page load (silent check, no MetaMask popup)
+  useEffect(() => {
+    const checkExistingConnection = async () => {
+      if (!window.ethereum) return;
+      
+      try {
+        const ethProvider = new ethers.BrowserProvider(window.ethereum);
+        // Use eth_accounts instead of eth_requestAccounts to avoid popup
+        const accounts = await ethProvider.send("eth_accounts", []);
+        
+        if (accounts.length > 0) {
+          const address = accounts[0];
+          const balance = await ethProvider.getBalance(address);
+          const balanceInEth = ethers.formatEther(balance);
+          
+          // Check if on Base Sepolia
+          const network = await ethProvider.getNetwork();
+          if (network.chainId === BigInt(84532)) {
+            setProvider(ethProvider);
+            setWalletAddress(address);
+            setWalletBalance(balanceInEth);
+            console.log('Auto-detected wallet connection:', address);
+          } else {
+            console.log('Wallet connected but on wrong network:', network.chainId.toString());
+            toast({
+              title: "网络错误",
+              description: "检测到您的钱包已连接，但不在Base Sepolia网络。请手动切换网络。",
+              variant: "destructive"
+            });
+          }
+        }
+      } catch (error) {
+        console.log('No existing wallet connection');
+      }
+    };
+    
+    checkExistingConnection();
+  }, []);
+
   // Connect wallet function - returns address if successful
   const connectWallet = async (): Promise<{ success: boolean; address?: string }> => {
     // Prevent duplicate connection requests
@@ -392,10 +431,12 @@ export default function Dashboard() {
     {
       number: 1,
       title: "创建 Agent 钱包",
-      description: "为AI Agent生成一个安全的以太坊钱包",
+      description: walletAddress 
+        ? `管理员钱包已连接: ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)} - 点击按钮创建Agent钱包` 
+        : "点击按钮将自动连接您的钱包并创建Agent钱包",
       status: currentStep >= 1 ? "completed" as const : "pending" as const,
       action: handleCreateWallet,
-      actionLabel: "发送请求给Agent",
+      actionLabel: walletAddress ? "创建Agent钱包" : "连接钱包并创建",
       disabled: currentStep >= 1, // Disable if already completed
     },
     {
