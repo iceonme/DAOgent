@@ -46,18 +46,18 @@ export default function Dashboard() {
   // Check existing wallet connection on page load (silent check, no MetaMask popup)
   useEffect(() => {
     console.log('[Wallet Auto-Detect] Starting auto-detection...');
-    
+
     let timeoutId: NodeJS.Timeout | null = null;
     let cancelled = false;
-    
+
     const checkExistingConnection = async () => {
       if (!window.ethereum) {
         console.log('[Wallet Auto-Detect] No Web3 provider found (window.ethereum is undefined)');
         return;
       }
-      
+
       console.log('[Wallet Auto-Detect] Web3 provider detected, checking accounts...');
-      
+
       // Add 20 second timeout for the entire auto-detection process
       timeoutId = setTimeout(() => {
         if (!cancelled) {
@@ -65,43 +65,43 @@ export default function Dashboard() {
           cancelled = true;
         }
       }, 20000);
-      
+
       try {
         const ethProvider = new ethers.BrowserProvider(window.ethereum);
         // Use eth_accounts instead of eth_requestAccounts to avoid popup
         const accounts = await ethProvider.send("eth_accounts", []);
-        
+
         if (cancelled) {
           console.log('[Wallet Auto-Detect] Cancelled due to timeout');
           return;
         }
-        
+
         console.log('[Wallet Auto-Detect] eth_accounts returned:', accounts.length, 'accounts');
-        
+
         if (accounts.length > 0) {
           const address = accounts[0];
           console.log('[Wallet Auto-Detect] Found account:', address);
-          
+
           const balance = await ethProvider.getBalance(address);
-          
+
           if (cancelled) {
             console.log('[Wallet Auto-Detect] Cancelled due to timeout after getBalance');
             return;
           }
-          
+
           const balanceInEth = ethers.formatEther(balance);
           console.log('[Wallet Auto-Detect] Balance:', balanceInEth, 'ETH');
-          
+
           // Check if on Base Sepolia
           const network = await ethProvider.getNetwork();
-          
+
           if (cancelled) {
             console.log('[Wallet Auto-Detect] Cancelled due to timeout after getNetwork');
             return;
           }
-          
+
           console.log('[Wallet Auto-Detect] Network chainId:', network.chainId.toString());
-          
+
           if (network.chainId === BigInt(84532)) {
             setProvider(ethProvider);
             setWalletAddress(address);
@@ -128,9 +128,9 @@ export default function Dashboard() {
         }
       }
     };
-    
+
     checkExistingConnection();
-    
+
     // Cleanup function
     return () => {
       cancelled = true;
@@ -143,7 +143,7 @@ export default function Dashboard() {
   // Connect wallet function - returns address if successful
   const connectWallet = async (): Promise<{ success: boolean; address?: string }> => {
     console.log('[Connect Wallet] Function called, isConnecting:', isConnecting);
-    
+
     // Prevent duplicate connection requests
     if (isConnecting) {
       console.log("[Connect Wallet] ❌ Connection already in progress, rejecting duplicate request");
@@ -154,7 +154,7 @@ export default function Dashboard() {
       });
       return { success: false };
     }
-    
+
     if (!window.ethereum) {
       console.log('[Connect Wallet] ❌ No Web3 provider found');
       toast({
@@ -167,7 +167,7 @@ export default function Dashboard() {
 
     console.log('[Connect Wallet] Starting connection process...');
     setIsConnecting(true);
-    
+
     // Add timeout protection - reset isConnecting after 60 seconds
     const timeoutId = setTimeout(() => {
       console.log('[Connect Wallet] ⚠️ Connection timeout (60s) - resetting isConnecting state');
@@ -178,19 +178,19 @@ export default function Dashboard() {
         variant: "destructive"
       });
     }, 60000);
-    
+
     try {
       console.log('[Connect Wallet] Requesting accounts...');
       const ethProvider = new ethers.BrowserProvider(window.ethereum);
       const accounts = await ethProvider.send("eth_requestAccounts", []);
-      
+
       if (!accounts || accounts.length === 0) {
         console.log('[Connect Wallet] ❌ No accounts returned');
         clearTimeout(timeoutId);
         setIsConnecting(false);
         return { success: false };
       }
-      
+
       const address = accounts[0];
       console.log('[Connect Wallet] ✅ Account received:', address);
 
@@ -202,7 +202,7 @@ export default function Dashboard() {
       // Check if on Base Sepolia
       const network = await ethProvider.getNetwork();
       console.log('[Connect Wallet] Current network chainId:', network.chainId.toString());
-      
+
       if (network.chainId !== BigInt(84532)) {
         console.log('[Connect Wallet] Wrong network, attempting to switch to Base Sepolia...');
         toast({
@@ -217,7 +217,7 @@ export default function Dashboard() {
             params: [{ chainId: '0x14a34' }], // 84532 in hex
           });
           console.log('[Connect Wallet] ✅ Network switched successfully');
-          
+
           // After switching, re-verify network and re-fetch balance
           const newNetwork = await ethProvider.getNetwork();
           if (newNetwork.chainId !== BigInt(84532)) {
@@ -226,15 +226,15 @@ export default function Dashboard() {
             setIsConnecting(false);
             return { success: false };
           }
-          
+
           // Re-fetch balance on Base Sepolia
           balance = await ethProvider.getBalance(address);
           balanceInEth = ethers.formatEther(balance);
           console.log('[Connect Wallet] Re-fetched balance after network switch:', balanceInEth, 'ETH');
-          
+
         } catch (switchError: any) {
           console.log('[Connect Wallet] Network switch error:', switchError.code, switchError.message);
-          
+
           if (switchError.code === 4902) {
             // Network not added, add it
             console.log('[Connect Wallet] Network not found, attempting to add Base Sepolia...');
@@ -250,7 +250,7 @@ export default function Dashboard() {
                 }]
               });
               console.log('[Connect Wallet] ✅ Base Sepolia network added successfully');
-              
+
               // After adding network, re-verify we're on the correct chain
               const newNetwork = await ethProvider.getNetwork();
               if (newNetwork.chainId !== BigInt(84532)) {
@@ -264,12 +264,12 @@ export default function Dashboard() {
                 setIsConnecting(false);
                 return { success: false };
               }
-              
+
               // Re-fetch balance on the new network
               balance = await ethProvider.getBalance(address);
               balanceInEth = ethers.formatEther(balance);
               console.log('[Connect Wallet] Re-fetched balance after adding network:', balanceInEth, 'ETH');
-              
+
             } catch (addError: any) {
               console.log('[Connect Wallet] ❌ Failed to add network:', addError.message);
               toast({
@@ -311,7 +311,7 @@ export default function Dashboard() {
         title: "钱包已连接",
         description: `地址: ${address.slice(0, 6)}...${address.slice(-4)}`
       });
-      
+
       clearTimeout(timeoutId);
       setIsConnecting(false);
       return { success: true, address };
@@ -319,7 +319,7 @@ export default function Dashboard() {
       console.error("[Connect Wallet] ❌ Error:", error.code, error.message);
       clearTimeout(timeoutId);
       setIsConnecting(false);
-      
+
       // Handle specific error codes
       if (error.code === 4001) {
         console.log('[Connect Wallet] User rejected the connection request');
@@ -461,9 +461,9 @@ export default function Dashboard() {
   const handleCreateWallet = async () => {
     console.log('handleCreateWallet called');
     console.log('Current walletAddress:', walletAddress);
-    
+
     let userAddress = walletAddress;
-    
+
     // Check if wallet is connected, if not, connect it automatically
     if (!userAddress) {
       console.log('Wallet not connected, attempting to connect...');
@@ -471,20 +471,20 @@ export default function Dashboard() {
         title: "正在连接钱包",
         description: "请在MetaMask中批准连接请求"
       });
-      
+
       const result = await connectWallet();
       console.log('Connect result:', result);
-      
+
       if (!result.success || !result.address) {
         console.log('User cancelled or connection failed');
         return; // User cancelled or connection failed
       }
-      
+
       // Use the returned address immediately
       userAddress = result.address;
       console.log('Wallet connected, address:', userAddress);
     }
-    
+
     try {
       const message = "请创建Agent钱包";
       console.log('Dispatching CustomEvent with message:', message);
@@ -517,12 +517,12 @@ export default function Dashboard() {
           title: "正在连接钱包",
           description: "请在MetaMask中批准连接请求"
         });
-        
+
         const result = await connectWallet();
         if (!result.success || !result.address) {
           return; // User cancelled or connection failed
         }
-        
+
         userAddress = result.address;
       }
 
@@ -554,12 +554,12 @@ export default function Dashboard() {
           title: "正在连接钱包",
           description: "请在MetaMask中批准连接请求"
         });
-        
+
         const result = await connectWallet();
         if (!result.success || !result.address) {
           return; // User cancelled or connection failed
         }
-        
+
         userAddress = result.address;
       }
 
@@ -580,8 +580,8 @@ export default function Dashboard() {
     {
       number: 1,
       title: "创建 Agent 钱包",
-      description: walletAddress 
-        ? `管理员钱包已连接: ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)} - 点击按钮创建Agent钱包` 
+      description: walletAddress
+        ? `管理员钱包已连接: ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)} - 点击按钮创建Agent钱包`
         : "点击按钮将自动连接您的钱包并创建Agent钱包",
       status: currentStep >= 1 ? "completed" as const : "pending" as const,
       action: handleCreateWallet,
@@ -646,9 +646,9 @@ export default function Dashboard() {
                   {parseFloat(walletBalance).toFixed(4)} ETH
                 </div>
               </div>
-              <Button 
-                variant="outline" 
-                size="sm" 
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={disconnectWallet}
                 data-testid="button-disconnect-wallet"
               >
@@ -657,7 +657,7 @@ export default function Dashboard() {
               </Button>
             </div>
           ) : (
-            <Button 
+            <Button
               onClick={connectWallet}
               data-testid="button-connect-wallet"
             >
