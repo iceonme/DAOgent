@@ -14,7 +14,7 @@ import { ethers } from "ethers";
 export default function Dashboard() {
   const { toast } = useToast();
   const daoId = localStorage.getItem("daoId");
-  
+
   // Wallet connection state
   const [walletAddress, setWalletAddress] = useState<string>("");
   const [walletBalance, setWalletBalance] = useState<string>("");
@@ -56,11 +56,11 @@ export default function Dashboard() {
       const ethProvider = new ethers.BrowserProvider(window.ethereum);
       const accounts = await ethProvider.send("eth_requestAccounts", []);
       const address = accounts[0];
-      
+
       // Get balance
       const balance = await ethProvider.getBalance(address);
       const balanceInEth = ethers.formatEther(balance);
-      
+
       // Check if on Base Sepolia
       const network = await ethProvider.getNetwork();
       if (network.chainId !== BigInt(84532)) {
@@ -69,7 +69,7 @@ export default function Dashboard() {
           description: "请切换到Base Sepolia测试网 (Chain ID: 84532)",
           variant: "destructive"
         });
-        
+
         // Try to switch network
         try {
           await window.ethereum.request({
@@ -111,7 +111,7 @@ export default function Dashboard() {
       setProvider(ethProvider);
       setWalletAddress(address);
       setWalletBalance(balanceInEth);
-      
+
       toast({
         title: "钱包已连接",
         description: `地址: ${address.slice(0, 6)}...${address.slice(-4)}`
@@ -206,7 +206,7 @@ export default function Dashboard() {
             const address = accounts[0];
             const balance = await ethProvider.getBalance(address);
             const balanceInEth = ethers.formatEther(balance);
-            
+
             setProvider(ethProvider);
             setWalletAddress(address);
             setWalletBalance(balanceInEth);
@@ -215,25 +215,25 @@ export default function Dashboard() {
           }
         }
       };
-      
+
       const handleChainChanged = () => {
         window.location.reload();
       };
-      
+
       window.ethereum.on('accountsChanged', handleAccountsChanged);
       window.ethereum.on('chainChanged', handleChainChanged);
-      
+
       return () => {
         window.ethereum?.removeListener('accountsChanged', handleAccountsChanged);
         window.ethereum?.removeListener('chainChanged', handleChainChanged);
       };
     }
   }, []);
-  
+
   // Expose fundAgentWallet globally for chat integration
   useEffect(() => {
     window.fundAgentWallet = fundAgentWallet;
-    
+
     return () => {
       delete window.fundAgentWallet;
     };
@@ -270,12 +270,12 @@ export default function Dashboard() {
         toast({ title: "错误", description: "必须先创建Agent钱包", variant: "destructive" });
         return;
       }
-      
+
       if (!walletAddress) {
         toast({ title: "错误", description: "请先连接管理员钱包", variant: "destructive" });
         return;
       }
-      
+
       // Auto-include admin and agent wallet, only need one more address
       const message = `请创建Safe多签钱包,部署在Base Sepolia链上。所有者地址包括：管理员地址 ${walletAddress} 和 Agent地址 ${dao.agentWalletAddress}。请询问我提供1个额外的以太坊地址作为第三个所有者。阈值设置为2。`;
 
@@ -293,11 +293,29 @@ export default function Dashboard() {
   const handleDeployToken = async () => {
     try {
       if (!dao?.safeAddress) {
-        toast({ title: "错误", description: "必须先设置Safe多签钱包", variant: "destructive" });
+        toast({ title: "错误", description: "必须先创建Safe多签钱包", variant: "destructive" });
         return;
       }
-      
-      const message = "请在Base Sepolia链上部署DAO代币，名称为DAO Token，符号为DAO，总供应量为100万，并将50%转入Safe金库";
+
+      if (!walletAddress) {
+        toast({
+          title: "正在连接钱包",
+          description: "请在弹出的窗口中确认连接",
+        });
+        await connectWallet();
+        setTimeout(() => {
+          if (!walletAddress) {
+            toast({
+              title: "连接失败",
+              description: "请确保您已安装MetaMask并授权连接",
+              variant: "destructive"
+            });
+          }
+        }, 1000);
+        return;
+      }
+
+      const message = "请部署DAO治理代币，代币名称为'DAOgent Token'，符号为'DGT'，总供应量为1000000";
 
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
 
