@@ -121,6 +121,15 @@ All DAO operations implemented as callable tools:
 
 ## Development Notes
 
+### Wallet Connection UX (October 2025)
+Optimized wallet connection flow for seamless user experience:
+- **Auto-detection on page load**: Silent check using `eth_accounts` (no MetaMask popup)
+- **Smart UI updates**: Header displays wallet address/balance when connected, or "Connect Wallet" button when not
+- **Dynamic step descriptions**: Setup wizard step 1 shows admin wallet status
+- **One-click workflow**: Connect → Send request → Auto-update → Next step
+- **Network validation**: Auto-switch to Base Sepolia (chainId: 84532) with user-friendly warnings
+- **Duplicate request prevention**: Guards against MetaMask -32002 errors using `isConnecting` state
+
 ### WebSocket Event System
 The application uses WebSocket for real-time bidirectional communication:
 - Server broadcasts events to connected clients
