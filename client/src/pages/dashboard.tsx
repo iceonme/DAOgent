@@ -19,6 +19,7 @@ export default function Dashboard() {
   const [walletAddress, setWalletAddress] = useState<string>("");
   const [walletBalance, setWalletBalance] = useState<string>("");
   const [provider, setProvider] = useState<ethers.BrowserProvider | null>(null);
+  const [isConnecting, setIsConnecting] = useState<boolean>(false);
 
   // Fetch DAO data without polling (WebSocket will handle updates)
   const { data: dao, isLoading: isDaoLoading } = useQuery({
@@ -43,6 +44,12 @@ export default function Dashboard() {
 
   // Connect wallet function - returns true if successful
   const connectWallet = async (): Promise<boolean> => {
+    // Prevent duplicate connection requests
+    if (isConnecting) {
+      console.log("Connection already in progress, please wait...");
+      return false;
+    }
+    
     try {
       if (!window.ethereum) {
         toast({
@@ -53,6 +60,8 @@ export default function Dashboard() {
         return false;
       }
 
+      setIsConnecting(true);
+      
       const ethProvider = new ethers.BrowserProvider(window.ethereum);
       const accounts = await ethProvider.send("eth_requestAccounts", []);
       const address = accounts[0];
@@ -79,6 +88,7 @@ export default function Dashboard() {
           // After switching, re-check
           const newNetwork = await ethProvider.getNetwork();
           if (newNetwork.chainId !== BigInt(84532)) {
+            setIsConnecting(false);
             return false;
           }
         } catch (switchError: any) {
@@ -101,10 +111,12 @@ export default function Dashboard() {
                 description: "无法添加Base Sepolia网络，请手动添加",
                 variant: "destructive"
               });
+              setIsConnecting(false);
               return false;
             }
           } else if (switchError.code === 4001) {
             // User rejected
+            setIsConnecting(false);
             return false;
           } else {
             toast({
@@ -112,6 +124,7 @@ export default function Dashboard() {
               description: switchError.message || "请手动切换到Base Sepolia网络",
               variant: "destructive"
             });
+            setIsConnecting(false);
             return false;
           }
         }
@@ -126,10 +139,13 @@ export default function Dashboard() {
         description: `地址: ${address.slice(0, 6)}...${address.slice(-4)}`
       });
       
+      setIsConnecting(false);
       return true;
     } catch (error: any) {
       console.error("Connect wallet error:", error);
-      if (error.code !== 4001) { // Don't show error if user rejected
+      setIsConnecting(false);
+      
+      if (error.code !== 4001 && error.error?.code !== -32002) { // Don't show error if user rejected or duplicate request
         toast({
           title: "连接失败",
           description: error.message,
