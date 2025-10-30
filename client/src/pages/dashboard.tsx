@@ -405,26 +405,28 @@ export default function Dashboard() {
   };
 
   // Fund agent wallet function
-  const fundAgentWallet = async (amount: string = "0.001") => {
+  const fundAgentWallet = async (amount: string = "0.001"): Promise<void> => {
+    if (!provider || !walletAddress) {
+      const error = new Error("请先连接钱包");
+      toast({
+        title: "错误",
+        description: error.message,
+        variant: "destructive"
+      });
+      throw error;
+    }
+
+    if (!dao?.agentWalletAddress) {
+      const error = new Error("Agent钱包尚未创建");
+      toast({
+        title: "错误",
+        description: error.message,
+        variant: "destructive"
+      });
+      throw error;
+    }
+
     try {
-      if (!provider || !walletAddress) {
-        toast({
-          title: "错误",
-          description: "请先连接钱包",
-          variant: "destructive"
-        });
-        return;
-      }
-
-      if (!dao?.agentWalletAddress) {
-        toast({
-          title: "错误",
-          description: "Agent钱包尚未创建",
-          variant: "destructive"
-        });
-        return;
-      }
-
       const signer = await provider.getSigner();
       const tx = await signer.sendTransaction({
         to: dao.agentWalletAddress,
@@ -436,7 +438,8 @@ export default function Dashboard() {
         description: `正在转账 ${amount} ETH 到Agent钱包...`
       });
 
-      await tx.wait();
+      const receipt = await tx.wait();
+      console.log('[Fund Agent] Transaction confirmed:', receipt);
 
       toast({
         title: "转账成功",
@@ -455,9 +458,10 @@ export default function Dashboard() {
       console.error("Fund agent wallet error:", error);
       toast({
         title: "转账失败",
-        description: error.message,
+        description: error.message || "转账过程中发生错误",
         variant: "destructive"
       });
+      throw error; // Re-throw to allow handleFundAgent to catch it
     }
   };
 
@@ -684,17 +688,22 @@ export default function Dashboard() {
       await fundAgentWallet("0.001");
 
       // After successful transfer, update DAO step
-      await apiRequest("PATCH", `/api/dao/${daoId}`, { setupStep: 2 });
+      const response = await apiRequest("PATCH", `/api/dao/${daoId}`, { setupStep: 2 });
+      console.log('[Fund Agent] DAO updated:', response);
 
-      // Clear processing state and refresh DAO data
+      // Force refresh DAO data
+      await queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
+      await queryClient.refetchQueries({ queryKey: ["/api/dao", daoId] });
+
+      // Clear processing state after data is refreshed
       setProcessingStep(null);
-      queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
 
       toast({
         title: "转账成功",
         description: "已成功为Agent账户充值，可以继续下一步"
       });
     } catch (error: any) {
+      console.error('[Fund Agent] Error:', error);
       setProcessingStep(null); // Clear processing state on error
       toast({ title: "转账失败", description: error.message, variant: "destructive" });
     }
