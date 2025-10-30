@@ -45,8 +45,16 @@ function AppContent() {
   // Initialize or load DAO with fixed default ID
   useEffect(() => {
     const initializeDao = async () => {
-      setIsInitializing(true);
       const DEFAULT_DAO_ID = "default-dao-id";
+      
+      // Check if we already have daoId in state - avoid re-initialization
+      if (daoId) {
+        console.log('DAO already initialized:', daoId);
+        setIsInitializing(false);
+        return;
+      }
+      
+      setIsInitializing(true);
       
       try {
         // Check if DAO exists using fetch (not apiRequest) to handle 404 gracefully
@@ -93,7 +101,7 @@ function AppContent() {
     };
 
     initializeDao();
-  }, [toast]);
+  }, [toast, daoId]);
 
   // Load chat history
   const { data: chatHistory } = useQuery({
