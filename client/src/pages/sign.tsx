@@ -73,12 +73,13 @@ export default function Sign() {
   // Check if current wallet has already signed
   useEffect(() => {
     if (signatureRequest && walletAddress) {
-      // For admin type, check if wallet matches required signer
+      // For admin type, check if current wallet is the required signer AND has signed
       if (signatureRequest.signatureType === "admin") {
-        const hasSigned = signatureRequest.currentSignatures >= 1;
+        const isRequiredSigner = signatureRequest.requiredSigner?.toLowerCase() === walletAddress.toLowerCase();
+        const hasSigned = isRequiredSigner && signatureRequest.currentSignatures >= 1;
         setIsSigned(hasSigned);
       } else if (transaction) {
-        // For multisig type, check transaction signatures
+        // For multisig type, check if current wallet has signed the transaction
         const hasSigned = transaction.signatures?.some(
           sig => sig.address.toLowerCase() === walletAddress.toLowerCase()
         );
@@ -143,9 +144,11 @@ export default function Sign() {
           params: [message, walletAddress],
         });
 
-        // For admin type, we just mark as signed (no backend endpoint yet)
-        // TODO: Add backend endpoint to record admin signature
-        return { success: true, signature };
+        // Submit admin signature to backend
+        return apiRequest("POST", `/api/signature-requests/${signatureRequest.id}/admin-sign`, {
+          address: walletAddress,
+          signature,
+        });
       } else {
         // Multisig signature: sign the transaction
         if (!signatureRequest.relatedId) {

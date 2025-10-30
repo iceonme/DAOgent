@@ -347,6 +347,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin sign request
+  app.post("/api/signature-requests/:id/admin-sign", async (req, res) => {
+    try {
+      const { address, signature } = req.body;
+      const requestId = req.params.id;
+
+      if (!address || !signature) {
+        return res.status(400).json({ error: "Address and signature are required" });
+      }
+
+      // Get signature request
+      const signatureRequest = await storage.getSignatureRequest(requestId);
+      if (!signatureRequest) {
+        return res.status(404).json({ error: "Signature request not found" });
+      }
+
+      // Verify this is an admin-type request
+      if (signatureRequest.signatureType !== "admin") {
+        return res.status(400).json({ error: "This endpoint is only for admin signature requests" });
+      }
+
+      // Verify address matches required signer
+      if (signatureRequest.requiredSigner?.toLowerCase() !== address.toLowerCase()) {
+        return res.status(403).json({ error: "Only the required signer can sign this request" });
+      }
+
+      // Check if already signed
+      if ((signatureRequest.currentSignatures ?? 0) >= 1) {
+        return res.status(400).json({ error: "This request has already been signed" });
+      }
+
+      // Update signature request
+      const updated = await storage.updateSignatureRequest(requestId, {
+        currentSignatures: 1,
+        status: "signed" as const,
+      });
+
+      // Broadcast update
+      if (signatureRequest.daoId) {
+        broadcastToDao(signatureRequest.daoId, {
+          type: 'signature_collected',
+          data: {
+            requestId,
+            address,
+          },
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // ========== Agent Chat APIs ==========
 
   // Send message to agent (streaming)
