@@ -87,6 +87,7 @@ IMPORTANT INSTRUCTIONS:
       const toolResults: any[] = [];
 
       for (const toolCall of assistantMessage.tool_calls) {
+        if (toolCall.type !== 'function' || !toolCall.function) continue;
         const toolName = toolCall.function.name;
         const toolArgs = JSON.parse(toolCall.function.arguments);
 
@@ -135,10 +136,18 @@ IMPORTANT INSTRUCTIONS:
         daoId,
         role: "assistant",
         content: finalMessage,
-        toolCalls: assistantMessage.tool_calls.map(tc => ({
-          name: tc.function.name,
-          arguments: tc.function.arguments,
-        })),
+        toolCalls: assistantMessage.tool_calls
+          .filter(tc => tc.type === 'function' && 'function' in tc && tc.function)
+          .map(tc => {
+            if (tc.type === 'function' && 'function' in tc && tc.function) {
+              return {
+                name: tc.function.name,
+                arguments: tc.function.arguments,
+              };
+            }
+            return { name: '', arguments: '' };
+          })
+          .filter(tc => tc.name),
         metadata: undefined,
       });
 
@@ -308,10 +317,12 @@ IMPORTANT INSTRUCTIONS:
         daoId,
         role: "assistant",
         content: finalContent,
-        toolCalls: toolCalls.map(tc => ({
-          name: tc.function.name,
-          arguments: tc.function.arguments,
-        })),
+        toolCalls: toolCalls
+          .filter(tc => tc.function && tc.function.name)
+          .map(tc => ({
+            name: tc.function!.name,
+            arguments: tc.function!.arguments,
+          })),
         metadata: undefined,
       });
     } else {

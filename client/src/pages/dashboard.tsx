@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ethers } from "ethers";
+import type { Dao, AgentEvent, MultisigTransaction } from "@shared/schema";
 
 export default function Dashboard() {
   const { toast } = useToast();
@@ -22,21 +23,21 @@ export default function Dashboard() {
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
 
   // Fetch DAO data without polling (WebSocket will handle updates)
-  const { data: dao, isLoading: isDaoLoading } = useQuery({
+  const { data: dao, isLoading: isDaoLoading } = useQuery<Dao>({
     queryKey: ["/api/dao", daoId],
     enabled: !!daoId,
   });
 
   // Fetch recent events
-  const { data: events = [] } = useQuery({
+  const { data: events = [] } = useQuery<AgentEvent[]>({
     queryKey: ["/api/events", daoId],
     enabled: !!daoId,
   });
 
   // Fetch pending transactions count
-  const { data: pendingTxs = [] } = useQuery({
+  const { data: pendingTxs = [] } = useQuery<MultisigTransaction[]>({
     queryKey: ["/api/multisig/pending", daoId],
-    enabled: !!daoId && dao?.isInitialized,
+    enabled: !!daoId && (dao?.isInitialized === true),
   });
 
   const isInitialized = dao?.isInitialized || false;
@@ -232,7 +233,7 @@ export default function Dashboard() {
         } else {
           // Use provided accounts instead of re-requesting
           try {
-            const ethProvider = new ethers.BrowserProvider(window.ethereum);
+            const ethProvider = new ethers.BrowserProvider(window.ethereum as any);
             const address = accounts[0];
             const balance = await ethProvider.getBalance(address);
             const balanceInEth = ethers.formatEther(balance);
@@ -373,13 +374,13 @@ export default function Dashboard() {
     },
   ];
 
-  const recentEvents = events.slice(0, 3).map((event: any) => ({
+  const recentEvents = events.slice(0, 3).map((event) => ({
     id: event.id,
     type: event.type,
     title: event.title,
-    description: event.description,
-    severity: event.severity,
-    timestamp: event.createdAt,
+    description: event.description || "",
+    severity: (event.severity || "info") as "info" | "warning" | "success" | "error",
+    timestamp: event.createdAt?.toString() || "",
   }));
 
   if (isDaoLoading) {
@@ -455,9 +456,9 @@ export default function Dashboard() {
             />
             <MetricCard
               title="Active Proposals"
-              value={pendingTxs.length.toString()}
+              value={Array.isArray(pendingTxs) ? pendingTxs.length.toString() : "0"}
               icon={FileText}
-              subtitle={`${pendingTxs.length} awaiting signatures`}
+              subtitle={`${Array.isArray(pendingTxs) ? pendingTxs.length : 0} awaiting signatures`}
             />
             <MetricCard
               title="Token Price"
