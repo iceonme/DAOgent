@@ -13,30 +13,42 @@ import type { MultisigTransaction, Dao } from "@shared/schema";
 
 export default function Sign() {
   const { toast } = useToast();
-  const [, params] = useRoute("/sign/:txId");
+  const [, params] = useRoute("/sign/:slug");
   const [, navigate] = useLocation();
-  const txId = params?.txId;
+  const slug = params?.slug;
 
   const [walletAddress, setWalletAddress] = useState<string>("");
   const [isConnecting, setIsConnecting] = useState(false);
   const [isSigned, setIsSigned] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Fetch transaction details
-  const { data: transaction, isLoading: txLoading } = useQuery<MultisigTransaction>({
-    queryKey: ["/api/multisig", txId],
+  // Fetch signature request details
+  const { data: signatureRequest, isLoading: requestLoading } = useQuery({
+    queryKey: ["/api/signature-requests/slug", slug],
     queryFn: async () => {
-      const res = await fetch(`/api/multisig/${txId}`, { credentials: "include" });
-      if (!res.ok) throw new Error("Transaction not found");
+      const res = await fetch(`/api/signature-requests/slug/${slug}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Signature request not found");
       return res.json();
     },
-    enabled: !!txId,
+    enabled: !!slug,
+  });
+
+  // Fetch related transaction if multisig type
+  const { data: transaction, isLoading: txLoading } = useQuery<MultisigTransaction>({
+    queryKey: ["/api/multisig", signatureRequest?.relatedId],
+    queryFn: async () => {
+      if (!signatureRequest?.relatedId) return null;
+      const res = await fetch(`/api/multisig/${signatureRequest.relatedId}`, { credentials: "include" });
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!signatureRequest?.relatedId && signatureRequest?.signatureType === "multisig",
   });
 
   // Fetch DAO details
   const { data: dao } = useQuery<Dao>({
-    queryKey: ["/api/dao", transaction?.daoId],
-    enabled: !!transaction?.daoId,
+    queryKey: ["/api/dao", signatureRequest?.daoId],
+    enabled: !!signatureRequest?.daoId,
   });
 
   // Auto-detect wallet connection
@@ -60,13 +72,20 @@ export default function Sign() {
 
   // Check if current wallet has already signed
   useEffect(() => {
-    if (transaction && walletAddress) {
-      const hasSigned = transaction.signatures?.some(
-        sig => sig.address.toLowerCase() === walletAddress.toLowerCase()
-      );
-      setIsSigned(hasSigned || false);
+    if (signatureRequest && walletAddress) {
+      // For admin type, check if wallet matches required signer
+      if (signatureRequest.signatureType === "admin") {
+        const hasSigned = signatureRequest.currentSignatures >= 1;
+        setIsSigned(hasSigned);
+      } else if (transaction) {
+        // For multisig type, check transaction signatures
+        const hasSigned = transaction.signatures?.some(
+          sig => sig.address.toLowerCase() === walletAddress.toLowerCase()
+        );
+        setIsSigned(hasSigned || false);
+      }
     }
-  }, [transaction, walletAddress]);
+  }, [signatureRequest, transaction, walletAddress]);
 
   // Connect wallet
   const connectWallet = async () => {
@@ -107,25 +126,43 @@ export default function Sign() {
   // Sign transaction mutation
   const signMutation = useMutation({
     mutationFn: async () => {
-      if (!txId || !walletAddress) {
-        throw new Error("Missing transaction ID or wallet address");
+      if (!slug || !walletAddress || !signatureRequest) {
+        throw new Error("Missing required information");
       }
 
       // Get signature from wallet
       if (!window.ethereum) {
         throw new Error("Wallet not connected");
       }
-      const message = `Sign multisig transaction ${txId}`;
-      const signature = await window.ethereum.request({
-        method: 'personal_sign',
-        params: [message, walletAddress],
-      });
 
-      // Submit signature to backend
-      return apiRequest("POST", `/api/multisig/${txId}/sign`, {
-        address: walletAddress,
-        signature,
-      });
+      if (signatureRequest.signatureType === "admin") {
+        // Admin signature: sign the request description
+        const message = `Authorize: ${signatureRequest.description}`;
+        const signature = await window.ethereum.request({
+          method: 'personal_sign',
+          params: [message, walletAddress],
+        });
+
+        // For admin type, we just mark as signed (no backend endpoint yet)
+        // TODO: Add backend endpoint to record admin signature
+        return { success: true, signature };
+      } else {
+        // Multisig signature: sign the transaction
+        if (!signatureRequest.relatedId) {
+          throw new Error("Missing transaction ID");
+        }
+        const message = `Sign multisig transaction ${signatureRequest.relatedId}`;
+        const signature = await window.ethereum.request({
+          method: 'personal_sign',
+          params: [message, walletAddress],
+        });
+
+        // Submit signature to backend
+        return apiRequest("POST", `/api/multisig/${signatureRequest.relatedId}/sign`, {
+          address: walletAddress,
+          signature,
+        });
+      }
     },
     onSuccess: () => {
       setIsSigned(true);
@@ -133,7 +170,10 @@ export default function Sign() {
         title: "✅ 签名成功",
         description: "您的签名已记录",
       });
-      queryClient.invalidateQueries({ queryKey: ["/api/multisig", txId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/signature-requests/slug", slug] });
+      if (signatureRequest?.relatedId) {
+        queryClient.invalidateQueries({ queryKey: ["/api/multisig", signatureRequest.relatedId] });
+      }
     },
     onError: (error: any) => {
       toast({
@@ -178,7 +218,7 @@ export default function Sign() {
     return `https://sepolia.basescan.org/address/${address}`;
   };
 
-  if (txLoading) {
+  if (requestLoading || (signatureRequest?.signatureType === "multisig" && txLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <Card className="w-full max-w-2xl">
@@ -195,15 +235,15 @@ export default function Sign() {
     );
   }
 
-  if (!transaction) {
+  if (!signatureRequest) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <Card className="w-full max-w-2xl">
           <CardContent className="p-12 text-center">
             <AlertCircle className="h-12 w-12 mx-auto text-destructive mb-4" />
-            <h3 className="text-lg font-semibold mb-2">交易未找到</h3>
+            <h3 className="text-lg font-semibold mb-2">签名请求未找到</h3>
             <p className="text-sm text-muted-foreground mb-4">
-              该签名链接无效或交易已被删除
+              该签名链接无效或已过期
             </p>
             <Button onClick={() => navigate("/")} data-testid="button-go-home">
               返回首页
@@ -214,12 +254,14 @@ export default function Sign() {
     );
   }
 
-  const isOwner = dao?.safeOwners?.some(
-    owner => owner.toLowerCase() === walletAddress.toLowerCase()
-  );
+  const isAdminType = signatureRequest.signatureType === "admin";
 
-  const signatureCount = transaction.signatures?.length || 0;
-  const requiredSignatures = transaction.requiredSignatures || 2;
+  const isOwner = isAdminType
+    ? signatureRequest.requiredSigner?.toLowerCase() === walletAddress.toLowerCase()
+    : dao?.safeOwners?.some(owner => owner.toLowerCase() === walletAddress.toLowerCase());
+
+  const signatureCount = isAdminType ? signatureRequest.currentSignatures : (transaction?.signatures?.length || 0);
+  const requiredSignatures = signatureRequest.requiredSignatures || 1;
   const isExecutable = signatureCount >= requiredSignatures;
 
   return (
@@ -227,67 +269,73 @@ export default function Sign() {
       <div className="max-w-3xl mx-auto space-y-6">
         {/* Header */}
         <div className="text-center space-y-2">
-          <h1 className="text-3xl font-bold" data-testid="text-page-title">多签交易签名</h1>
+          <h1 className="text-3xl font-bold" data-testid="text-page-title">
+            {isAdminType ? "管理员授权" : "多签交易签名"}
+          </h1>
           <p className="text-muted-foreground">
-            为Safe多签钱包交易提供签名授权
+            {isAdminType ? "为DAO操作提供管理员授权" : "为Safe多签钱包交易提供签名授权"}
           </p>
         </div>
 
-        {/* Transaction Details Card */}
+        {/* Details Card */}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <FileText className="h-5 w-5" />
-                  交易详情
+                  {signatureRequest.title}
                 </CardTitle>
                 <CardDescription className="mt-1">
-                  {transaction.description || "多签交易提案"}
+                  {signatureRequest.description}
                 </CardDescription>
               </div>
-              <Badge variant={transaction.status === "pending" ? "secondary" : "default"}>
-                {transaction.status}
+              <Badge variant={signatureRequest.status === "pending" ? "secondary" : "default"}>
+                {signatureRequest.status}
               </Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            {/* To Address */}
-            <div>
-              <p className="text-xs text-muted-foreground mb-1">接收地址</p>
-              <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
-                <span className="font-mono text-sm flex-1 truncate" data-testid="text-to-address">
-                  {transaction.to}
-                </span>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-7 w-7 flex-shrink-0"
-                  asChild
-                >
-                  <a href={getBasescanLink(transaction.to)} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </Button>
-              </div>
-            </div>
+            {!isAdminType && transaction && (
+              <>
+                {/* To Address */}
+                <div>
+                  <p className="text-xs text-muted-foreground mb-1">接收地址</p>
+                  <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
+                    <span className="font-mono text-sm flex-1 truncate" data-testid="text-to-address">
+                      {transaction.to}
+                    </span>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7 flex-shrink-0"
+                      asChild
+                    >
+                      <a href={getBasescanLink(transaction.to)} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </Button>
+                  </div>
+                </div>
 
-            {/* Amount */}
-            <div>
-              <p className="text-xs text-muted-foreground mb-1">转账金额</p>
-              <div className="p-3 bg-muted rounded-md">
-                <span className="text-2xl font-bold" data-testid="text-amount">
-                  {formatAmount(transaction.value)} ETH
-                </span>
-              </div>
-            </div>
+                {/* Amount */}
+                <div>
+                  <p className="text-xs text-muted-foreground mb-1">转账金额</p>
+                  <div className="p-3 bg-muted rounded-md">
+                    <span className="text-2xl font-bold" data-testid="text-amount">
+                      {formatAmount(transaction.value)} ETH
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
 
-            {/* Transaction ID */}
+            {/* Request ID */}
             <div>
-              <p className="text-xs text-muted-foreground mb-1">交易ID</p>
+              <p className="text-xs text-muted-foreground mb-1">请求ID</p>
               <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
-                <span className="font-mono text-xs flex-1 truncate" data-testid="text-tx-id">
-                  {transaction.id}
+                <span className="font-mono text-xs flex-1 truncate" data-testid="text-request-id">
+                  {signatureRequest.id}
                 </span>
                 <Button
                   size="icon"
@@ -300,6 +348,16 @@ export default function Sign() {
                 </Button>
               </div>
             </div>
+
+            {/* Expiration */}
+            {signatureRequest.expiresAt && (
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">过期时间</p>
+                <div className="p-2 bg-muted rounded-md text-sm">
+                  {new Date(signatureRequest.expiresAt).toLocaleString()}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -329,8 +387,8 @@ export default function Sign() {
               />
             </div>
 
-            {/* Signatures List */}
-            {transaction.signatures && transaction.signatures.length > 0 && (
+            {/* Signatures List - Only for multisig type */}
+            {!isAdminType && transaction?.signatures && transaction.signatures.length > 0 && (
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">已签名地址</p>
                 {transaction.signatures.map((sig, idx) => (
@@ -349,12 +407,30 @@ export default function Sign() {
               </div>
             )}
 
+            {/* Required signer for admin type */}
+            {isAdminType && signatureRequest.requiredSigner && (
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">授权管理员</p>
+                <div className="flex items-center gap-2 p-2 bg-muted/50 rounded text-xs">
+                  {isExecutable ? (
+                    <CheckCircle2 className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  ) : (
+                    <Clock className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                  )}
+                  <span className="font-mono flex-1 truncate">{signatureRequest.requiredSigner}</span>
+                  <span className="text-muted-foreground">
+                    {isExecutable ? "已授权" : "待授权"}
+                  </span>
+                </div>
+              </div>
+            )}
+
             {isExecutable && (
               <Alert>
                 <CheckCircle2 className="h-4 w-4" />
-                <AlertTitle>可以执行</AlertTitle>
+                <AlertTitle>已完成</AlertTitle>
                 <AlertDescription>
-                  签名数量已达到阈值，交易即将自动执行
+                  {isAdminType ? "管理员已完成授权" : "签名数量已达到阈值，交易即将自动执行"}
                 </AlertDescription>
               </Alert>
             )}
@@ -398,7 +474,9 @@ export default function Sign() {
                     <AlertCircle className="h-4 w-4" />
                     <AlertTitle>无签名权限</AlertTitle>
                     <AlertDescription>
-                      当前钱包地址不是Safe多签钱包的所有者，无法签名此交易
+                      {isAdminType 
+                        ? "当前钱包地址不是指定的管理员，无法进行授权"
+                        : "当前钱包地址不是Safe多签钱包的所有者，无法签名此交易"}
                     </AlertDescription>
                   </Alert>
                 ) : isSigned ? (
@@ -406,7 +484,7 @@ export default function Sign() {
                     <CheckCircle2 className="h-4 w-4" />
                     <AlertTitle>已完成签名</AlertTitle>
                     <AlertDescription>
-                      您已经对此交易进行了签名授权
+                      {isAdminType ? "您已经完成授权" : "您已经对此交易进行了签名授权"}
                     </AlertDescription>
                   </Alert>
                 ) : (
@@ -415,7 +493,9 @@ export default function Sign() {
                       <Clock className="h-4 w-4" />
                       <AlertTitle>等待您的签名</AlertTitle>
                       <AlertDescription>
-                        作为Safe所有者，您需要对此交易进行签名授权
+                        {isAdminType 
+                          ? "作为指定管理员，您需要对此操作进行授权"
+                          : "作为Safe所有者，您需要对此交易进行签名授权"}
                       </AlertDescription>
                     </Alert>
                     <Button
@@ -425,7 +505,7 @@ export default function Sign() {
                       size="lg"
                       data-testid="button-sign"
                     >
-                      {signMutation.isPending ? "签名中..." : "签名授权"}
+                      {signMutation.isPending ? "签名中..." : isAdminType ? "授权" : "签名授权"}
                     </Button>
                   </div>
                 )}
