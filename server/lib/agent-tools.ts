@@ -2,6 +2,7 @@ import { ethers } from "ethers";
 import { toolRegistry } from "./tool-registry";
 import { storage } from "../storage";
 import { EventEmitter } from "events";
+import { deploySafeMultisig, deployERC20Token } from "./blockchain";
 
 export const agentEvents = new EventEmitter();
 
@@ -98,13 +99,22 @@ toolRegistry.register({
       throw new Error("At least 3 owners required (2 users + Agent)");
     }
 
-    // In production, this would deploy a Safe using Safe{Core} SDK
-    // For now, we'll return a mock Safe address
-    const mockSafeAddress = `0x${ethers.hexlify(ethers.randomBytes(20)).slice(2)}`;
+    // Get agent's private key for deployment
+    const dao = await storage.getDao(params.daoId);
+    if (!dao || !dao.agentPrivateKey) {
+      throw new Error("Agent wallet not found. Please create agent wallet first.");
+    }
+
+    // Deploy Safe multisig to blockchain
+    const { safeAddress, txHash } = await deploySafeMultisig({
+      owners,
+      threshold,
+      deployerPrivateKey: dao.agentPrivateKey,
+    });
 
     // Update DAO with safe info
     await storage.updateDao(params.daoId, {
-      safeAddress: mockSafeAddress,
+      safeAddress,
       safeOwners: owners,
       safeThreshold: threshold,
       network: network,
@@ -116,17 +126,18 @@ toolRegistry.register({
       daoId: params.daoId,
       event: {
         type: "workflow_updated",
-        title: "Safe Multisig 已创建",
-        description: `Safe 地址: ${mockSafeAddress}`,
+        title: "Safe Multisig 已部署",
+        description: `Safe 地址: ${safeAddress}${txHash ? `\n交易: ${txHash}` : ''}`,
       },
     });
 
     return {
-      safeAddress: mockSafeAddress,
+      safeAddress,
       owners,
       threshold,
       network,
-      message: `Safe multisig created at ${mockSafeAddress} with ${owners.length} owners and threshold ${threshold}`,
+      txHash,
+      message: `Safe multisig deployed at ${safeAddress} with ${owners.length} owners and threshold ${threshold}${txHash ? `. TX: ${txHash}` : ''}`,
     };
   },
 });
@@ -163,15 +174,28 @@ toolRegistry.register({
   handler: async (params: { name: string; symbol: string; totalSupply: string; safeAddress: string; daoId: string }) => {
     const { name, symbol, totalSupply, safeAddress } = params;
 
-    // In production, this would deploy an actual token contract with UUPS proxy
-    const mockTokenAddress = `0x${ethers.hexlify(ethers.randomBytes(20)).slice(2)}`;
-    const halfSupply = BigInt(totalSupply) / 2n;
+    // Get agent's private key for deployment
+    const dao = await storage.getDao(params.daoId);
+    if (!dao || !dao.agentPrivateKey) {
+      throw new Error("Agent wallet not found. Please create agent wallet first.");
+    }
+
+    // Deploy ERC20 token to blockchain
+    const { tokenAddress, txHash } = await deployERC20Token({
+      name,
+      symbol,
+      totalSupply,
+      deployerPrivateKey: dao.agentPrivateKey,
+    });
+
+    // Calculate half supply for Safe treasury (note: in real implementation, you'd transfer this)
+    const halfSupply = BigInt(totalSupply) / BigInt(2);
 
     // Update DAO with token info
     await storage.updateDao(params.daoId, {
       tokenName: name,
       tokenSymbol: symbol,
-      tokenAddress: mockTokenAddress,
+      tokenAddress,
       setupStep: 3,
     });
 
@@ -181,17 +205,18 @@ toolRegistry.register({
       event: {
         type: "workflow_updated",
         title: "DAO Token 已部署",
-        description: `Token ${symbol} 地址: ${mockTokenAddress}`,
+        description: `Token ${symbol} 地址: ${tokenAddress}\n交易: ${txHash}`,
       },
     });
 
     return {
-      tokenAddress: mockTokenAddress,
+      tokenAddress,
       name,
       symbol,
       totalSupply,
+      txHash,
       initialSupplyToSafe: halfSupply.toString(),
-      message: `Token ${symbol} deployed at ${mockTokenAddress}. Transferred ${ethers.formatUnits(halfSupply, 18)} tokens to Safe treasury.`,
+      message: `Token ${symbol} deployed at ${tokenAddress}. TX: ${txHash}. Initial supply: ${ethers.formatUnits(totalSupply, 18)} tokens (deployer receives all, Safe transfer pending).`,
     };
   },
 });
