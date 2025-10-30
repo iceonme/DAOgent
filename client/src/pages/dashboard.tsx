@@ -58,13 +58,13 @@ export default function Dashboard() {
       
       console.log('[Wallet Auto-Detect] Web3 provider detected, checking accounts...');
       
-      // Add 10 second timeout for the entire auto-detection process
+      // Add 20 second timeout for the entire auto-detection process
       timeoutId = setTimeout(() => {
         if (!cancelled) {
-          console.log('[Wallet Auto-Detect] ⚠️ Auto-detection timeout (10s) - RPC may be slow or unavailable');
+          console.log('[Wallet Auto-Detect] ⚠️ Auto-detection timeout (20s) - RPC may be slow or unavailable');
           cancelled = true;
         }
-      }, 10000);
+      }, 20000);
       
       try {
         const ethProvider = new ethers.BrowserProvider(window.ethereum);
@@ -168,16 +168,16 @@ export default function Dashboard() {
     console.log('[Connect Wallet] Starting connection process...');
     setIsConnecting(true);
     
-    // Add timeout protection - reset isConnecting after 30 seconds
+    // Add timeout protection - reset isConnecting after 60 seconds
     const timeoutId = setTimeout(() => {
-      console.log('[Connect Wallet] ⚠️ Connection timeout (30s) - resetting isConnecting state');
+      console.log('[Connect Wallet] ⚠️ Connection timeout (60s) - resetting isConnecting state');
       setIsConnecting(false);
       toast({
         title: "连接超时",
-        description: "钱包连接超时，请重试",
+        description: "钱包连接超时，请重试。如果网络较慢，请稍后再试。",
         variant: "destructive"
       });
-    }, 30000);
+    }, 60000);
     
     try {
       console.log('[Connect Wallet] Requesting accounts...');

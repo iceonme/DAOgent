@@ -136,8 +136,8 @@ Optimized wallet connection flow for seamless user experience:
   - Network verification ensures correct chain after switch
 - **Duplicate request prevention**: Guards against MetaMask -32002 errors using `isConnecting` state
 - **Robust timeout protection**:
-  - Auto-detection: 10-second timeout with detailed logging
-  - Manual connection: 30-second timeout with automatic state cleanup
+  - Auto-detection: 20-second timeout with detailed logging (allows time for slow RPC responses)
+  - Manual connection: 60-second timeout with automatic state cleanup (accommodates network latency)
   - All error paths properly reset `isConnecting` to prevent permanent blocking
 - **Comprehensive error handling**: 
   - User rejection (code 4001) - silent, no toast
