@@ -343,13 +343,19 @@ toolRegistry.register({
       daoId,
     });
 
-    // Broadcast workflow update
+    // Get base URL for signing link
+    const baseUrl = process.env.REPLIT_DEV_DOMAIN 
+      ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
+      : "http://localhost:5000";
+    const signUrl = `${baseUrl}/sign/${tx.id}`;
+
+    // Broadcast workflow update with signing link
     agentEvents.emit("system_notification", {
       daoId: params.daoId,
       event: {
         type: "transaction_created",
         title: "Transfer Proposal Created",
-        description: `Transaction ID: ${tx.id}`,
+        description: `Transaction ID: ${tx.id}\nSign at: ${signUrl}`,
       },
     });
 
@@ -359,7 +365,8 @@ toolRegistry.register({
       amount,
       token,
       expiresIn: "5 hours",
-      message: `Transfer proposal created. Transaction ID: ${tx.id}. Requires 2 signatures within 5 hours.`,
+      signUrl,
+      message: `✅ Transfer proposal created successfully!\n\n📝 Transaction ID: ${tx.id}\n💰 Amount: ${ethers.formatEther(amount)} ETH\n📮 To: ${to}\n⏱️ Expires in: 5 hours\n🔐 Required signatures: 2\n\n🔗 Signature Link:\n${signUrl}\n\nShare this link with other Safe owners to collect signatures. Once 2 signatures are collected, I will automatically sign and execute the transaction.`,
     };
   },
 });
