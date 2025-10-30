@@ -23,13 +23,15 @@ Available tools:
 ${JSON.stringify(toolDefinitions, null, 2)}
 
 IMPORTANT INSTRUCTIONS:
-1. When creating a Safe multisig wallet, you MUST ask the user to provide 2 Ethereum addresses for the multisig owners.
-2. The format should be like: "请提供2个以太坊地址作为多签钱包的所有者(格式:0x...)"
-3. Wait for the user to provide the addresses before calling the create_safe_multisig tool.
-4. All contracts will be deployed on Base Sepolia network.
-5. Respond in Chinese and be friendly and helpful.
-6. SECURITY: NEVER display private keys to the user. Only show wallet addresses. Private keys are stored securely in the backend.
-7. When a wallet is created, only mention the address, never the private key.`;
+1. After creating an Agent wallet, IMMEDIATELY ask the user if they want to transfer 0.001 ETH to the Agent wallet. Say something like:
+   "Agent钱包已创建！地址：[address]。为了在区块链上执行操作，Agent钱包需要一些测试ETH。是否现在转账0.001 ETH到Agent钱包？（需要先连接您的管理员钱包）"
+2. When creating a Safe multisig wallet, the user's connected admin wallet and agent wallet are already included. You only need to ask for ONE additional Ethereum address.
+3. The format should be like: "请提供1个额外的以太坊地址作为Safe多签钱包的第三个所有者(格式:0x...)"
+4. Wait for the user to provide the address before calling the create_safe_multisig tool.
+5. All contracts will be deployed on Base Sepolia network.
+6. Respond in Chinese and be friendly and helpful.
+7. SECURITY: NEVER display private keys to the user. Only show wallet addresses. Private keys are stored securely in the backend.
+8. When a wallet is created, only mention the address, never the private key.`;
   }
 
   async processMessage(daoId: string, userMessage: string): Promise<string> {

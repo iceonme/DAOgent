@@ -1,5 +1,6 @@
-import { Wallet, Users, FileText, TrendingUp } from "lucide-react";
+import { Wallet, Users, FileText, TrendingUp, Unplug } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { SetupWizard } from "@/components/dao/setup-wizard";
 import { EventNotification } from "@/components/events/event-notification";
@@ -8,10 +9,16 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { ethers } from "ethers";
 
 export default function Dashboard() {
   const { toast } = useToast();
   const daoId = localStorage.getItem("daoId");
+  
+  // Wallet connection state
+  const [walletAddress, setWalletAddress] = useState<string>("");
+  const [walletBalance, setWalletBalance] = useState<string>("");
+  const [provider, setProvider] = useState<ethers.BrowserProvider | null>(null);
 
   // Fetch DAO data without polling (WebSocket will handle updates)
   const { data: dao, isLoading: isDaoLoading } = useQuery({
@@ -34,7 +41,214 @@ export default function Dashboard() {
   const isInitialized = dao?.isInitialized || false;
   const currentStep = dao?.setupStep || 0;
 
+  // Connect wallet function
+  const connectWallet = async () => {
+    try {
+      if (!window.ethereum) {
+        toast({
+          title: "未检测到钱包",
+          description: "请安装MetaMask或其他Web3钱包",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      const ethProvider = new ethers.BrowserProvider(window.ethereum);
+      const accounts = await ethProvider.send("eth_requestAccounts", []);
+      const address = accounts[0];
+      
+      // Get balance
+      const balance = await ethProvider.getBalance(address);
+      const balanceInEth = ethers.formatEther(balance);
+      
+      // Check if on Base Sepolia
+      const network = await ethProvider.getNetwork();
+      if (network.chainId !== BigInt(84532)) {
+        toast({
+          title: "网络错误",
+          description: "请切换到Base Sepolia测试网 (Chain ID: 84532)",
+          variant: "destructive"
+        });
+        
+        // Try to switch network
+        try {
+          await window.ethereum.request({
+            method: 'wallet_switchEthereumChain',
+            params: [{ chainId: '0x14a34' }], // 84532 in hex
+          });
+        } catch (switchError: any) {
+          if (switchError.code === 4902) {
+            // Network not added, add it
+            try {
+              await window.ethereum.request({
+                method: 'wallet_addEthereumChain',
+                params: [{
+                  chainId: '0x14a34',
+                  chainName: 'Base Sepolia',
+                  nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+                  rpcUrls: ['https://sepolia.base.org'],
+                  blockExplorerUrls: ['https://sepolia.basescan.org']
+                }]
+              });
+            } catch (addError: any) {
+              toast({
+                title: "添加网络失败",
+                description: "无法添加Base Sepolia网络，请手动添加",
+                variant: "destructive"
+              });
+            }
+          } else {
+            toast({
+              title: "切换网络失败",
+              description: switchError.message || "请手动切换到Base Sepolia网络",
+              variant: "destructive"
+            });
+          }
+        }
+        return;
+      }
+
+      setProvider(ethProvider);
+      setWalletAddress(address);
+      setWalletBalance(balanceInEth);
+      
+      toast({
+        title: "钱包已连接",
+        description: `地址: ${address.slice(0, 6)}...${address.slice(-4)}`
+      });
+    } catch (error: any) {
+      console.error("Connect wallet error:", error);
+      toast({
+        title: "连接失败",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  };
+
+  const disconnectWallet = () => {
+    setProvider(null);
+    setWalletAddress("");
+    setWalletBalance("");
+    toast({
+      title: "钱包已断开",
+      description: "您的钱包已成功断开连接"
+    });
+  };
+
+  // Fund agent wallet function
+  const fundAgentWallet = async (amount: string = "0.001") => {
+    try {
+      if (!provider || !walletAddress) {
+        toast({
+          title: "错误",
+          description: "请先连接钱包",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      if (!dao?.agentWalletAddress) {
+        toast({
+          title: "错误",
+          description: "Agent钱包尚未创建",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      const signer = await provider.getSigner();
+      const tx = await signer.sendTransaction({
+        to: dao.agentWalletAddress,
+        value: ethers.parseEther(amount)
+      });
+
+      toast({
+        title: "转账已发送",
+        description: `正在转账 ${amount} ETH 到Agent钱包...`
+      });
+
+      await tx.wait();
+
+      toast({
+        title: "转账成功",
+        description: `已成功转账 ${amount} ETH 到Agent钱包`,
+      });
+
+      // Refresh admin balance
+      if (provider) {
+        const balance = await provider.getBalance(walletAddress);
+        setWalletBalance(ethers.formatEther(balance));
+      }
+
+      // Trigger refresh of DAO data
+      queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
+    } catch (error: any) {
+      console.error("Fund agent wallet error:", error);
+      toast({
+        title: "转账失败",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Listen for account changes
+  useEffect(() => {
+    if (window.ethereum) {
+      const handleAccountsChanged = async (accounts: string[]) => {
+        if (accounts.length === 0) {
+          disconnectWallet();
+        } else {
+          // Use provided accounts instead of re-requesting
+          try {
+            const ethProvider = new ethers.BrowserProvider(window.ethereum);
+            const address = accounts[0];
+            const balance = await ethProvider.getBalance(address);
+            const balanceInEth = ethers.formatEther(balance);
+            
+            setProvider(ethProvider);
+            setWalletAddress(address);
+            setWalletBalance(balanceInEth);
+          } catch (error) {
+            console.error("Failed to update account:", error);
+          }
+        }
+      };
+      
+      const handleChainChanged = () => {
+        window.location.reload();
+      };
+      
+      window.ethereum.on('accountsChanged', handleAccountsChanged);
+      window.ethereum.on('chainChanged', handleChainChanged);
+      
+      return () => {
+        window.ethereum?.removeListener('accountsChanged', handleAccountsChanged);
+        window.ethereum?.removeListener('chainChanged', handleChainChanged);
+      };
+    }
+  }, []);
+  
+  // Expose fundAgentWallet globally for chat integration
+  useEffect(() => {
+    window.fundAgentWallet = fundAgentWallet;
+    
+    return () => {
+      delete window.fundAgentWallet;
+    };
+  }, [fundAgentWallet]);
+
   const handleCreateWallet = async () => {
+    // Check if wallet is connected
+    if (!walletAddress) {
+      toast({
+        title: "请先连接钱包",
+        description: "您需要连接钱包才能继续操作",
+        variant: "destructive"
+      });
+      return;
+    }
     try {
       const message = "请创建Agent钱包";
 
@@ -57,13 +271,19 @@ export default function Dashboard() {
         return;
       }
       
-      const message = "请创建Safe多签钱包,部署在Base Sepolia链上。请询问我提供2个以太坊地址作为多签所有者。";
+      if (!walletAddress) {
+        toast({ title: "错误", description: "请先连接管理员钱包", variant: "destructive" });
+        return;
+      }
+      
+      // Auto-include admin and agent wallet, only need one more address
+      const message = `请创建Safe多签钱包,部署在Base Sepolia链上。所有者地址包括：管理员地址 ${walletAddress} 和 Agent地址 ${dao.agentWalletAddress}。请询问我提供1个额外的以太坊地址作为第三个所有者。阈值设置为2。`;
 
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
 
       toast({ 
         title: "已发送请求", 
-        description: "Agent会询问您提供多签地址，请在右侧聊天界面输入" 
+        description: "Agent会询问您提供一个额外的地址，请在右侧聊天界面输入" 
       });
     } catch (error: any) {
       toast({ title: "错误", description: error.message, variant: "destructive" });
@@ -137,11 +357,44 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 p-6">
-      <div>
-        <h1 className="text-2xl font-semibold mb-1" data-testid="text-page-title">仪表板</h1>
-        <p className="text-sm text-muted-foreground">
-          欢迎使用DAO管理中心 - 所有操作将部署在 Base Sepolia 链上
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold mb-1" data-testid="text-page-title">仪表板</h1>
+          <p className="text-sm text-muted-foreground">
+            欢迎使用DAO管理中心 - 所有操作将部署在 Base Sepolia 链上
+          </p>
+        </div>
+        <div>
+          {walletAddress ? (
+            <div className="flex items-center gap-2">
+              <div className="text-right">
+                <div className="text-sm font-medium" data-testid="text-wallet-address">
+                  {walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}
+                </div>
+                <div className="text-xs text-muted-foreground" data-testid="text-wallet-balance">
+                  {parseFloat(walletBalance).toFixed(4)} ETH
+                </div>
+              </div>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={disconnectWallet}
+                data-testid="button-disconnect-wallet"
+              >
+                <Unplug className="h-4 w-4 mr-2" />
+                断开
+              </Button>
+            </div>
+          ) : (
+            <Button 
+              onClick={connectWallet}
+              data-testid="button-connect-wallet"
+            >
+              <Wallet className="h-4 w-4 mr-2" />
+              连接钱包
+            </Button>
+          )}
+        </div>
       </div>
 
       {!isInitialized && (
