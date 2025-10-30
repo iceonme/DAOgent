@@ -126,17 +126,15 @@ toolRegistry.register({
       expiresAt,
     });
 
-    // Update DAO with funding info and mark step as processing
-    await storage.updateDao(daoId, {
-      processingStep: 2, // Step 2: Agent wallet funded (processing)
-    });
+    // Note: We do NOT update processingStep here
+    // Step 2 should only be marked complete when user actually completes the transfer
 
     agentEvents.emit("system_notification", {
       daoId,
       event: {
         type: "workflow_updated",
-        title: "Agent 钱包资金已准备",
-        description: `请确认将 ${amount} 转入 Agent 钱包: ${recipientAddress}`,
+        title: "转账请求已创建",
+        description: `请使用钱包扫描二维码或点击链接完成 ${amount} 转账到 Agent 钱包: ${recipientAddress}`,
       },
     });
 
@@ -146,7 +144,6 @@ toolRegistry.register({
       amount,
       recipientAddress,
       message: `✅ 转账请求已创建！\n\n💰 金额: ${amount}\n📮 接收地址: ${recipientAddress}\n\n🔗 签名链接:\n${targetUrl}\n\n请使用钱包扫描二维码或点击链接完成转账。`,
-      step: 2,
     };
   },
 });
