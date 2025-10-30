@@ -3,6 +3,12 @@ import { toolRegistry } from "./tool-registry";
 import { storage } from "../storage";
 import { EventEmitter } from "events";
 import { deploySafeMultisig, deployERC20Token, getSigner } from "./blockchain";
+import {
+  generateSlug,
+  generateSignatureUrl,
+  generateQRCode,
+  createExpirationDate,
+} from "./signature-utils";
 
 export const agentEvents = new EventEmitter();
 
@@ -324,6 +330,7 @@ toolRegistry.register({
   handler: async (params: { daoId: string; to: string; amount: string; token: string; description?: string }) => {
     const { daoId, to, amount, token, description } = params;
 
+    // Create multisig transaction
     const tx = await storage.createMultisigTransaction({
       daoId,
       to,
@@ -338,16 +345,37 @@ toolRegistry.register({
       executedAt: undefined,
     });
 
+    // Generate signature request with link and QR code
+    const slug = generateSlug();
+    const targetUrl = generateSignatureUrl(slug);
+    const qrCodeDataUrl = await generateQRCode(targetUrl);
+    const expiresAt = createExpirationDate(5); // 5 hours
+
+    // Get DAO info for required signatures
+    const dao = await storage.getDao(daoId);
+    const requiredSignatures = dao?.safeThreshold || 2;
+
+    // Create signature request in storage
+    await storage.createSignatureRequest({
+      slug,
+      daoId,
+      signatureType: "multisig",
+      title: "Transfer Proposal",
+      description: `Transfer ${ethers.formatEther(amount)} ETH to ${to}`,
+      targetUrl,
+      qrCodeDataUrl,
+      relatedId: tx.id, // Link to multisig transaction
+      requiredSigner: null, // Multiple signers
+      requiredSignatures,
+      currentSignatures: 0,
+      status: "pending",
+      expiresAt,
+    });
+
     agentEvents.emit("transaction_created", {
       transactionId: tx.id,
       daoId,
     });
-
-    // Get base URL for signing link
-    const baseUrl = process.env.REPLIT_DEV_DOMAIN 
-      ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
-      : "http://localhost:5000";
-    const signUrl = `${baseUrl}/sign/${tx.id}`;
 
     // Broadcast workflow update with signing link
     agentEvents.emit("system_notification", {
@@ -355,7 +383,7 @@ toolRegistry.register({
       event: {
         type: "transaction_created",
         title: "Transfer Proposal Created",
-        description: `Transaction ID: ${tx.id}\nSign at: ${signUrl}`,
+        description: `Transaction ID: ${tx.id}\nSign at: ${targetUrl}`,
       },
     });
 
@@ -365,8 +393,10 @@ toolRegistry.register({
       amount,
       token,
       expiresIn: "5 hours",
-      signUrl,
-      message: `✅ Transfer proposal created successfully!\n\n📝 Transaction ID: ${tx.id}\n💰 Amount: ${ethers.formatEther(amount)} ETH\n📮 To: ${to}\n⏱️ Expires in: 5 hours\n🔐 Required signatures: 2\n\n🔗 Signature Link:\n${signUrl}\n\nShare this link with other Safe owners to collect signatures. Once 2 signatures are collected, I will automatically sign and execute the transaction.`,
+      signatureLink: targetUrl,
+      qrCode: qrCodeDataUrl,
+      requiredSignatures,
+      message: `✅ Transfer proposal created successfully!\n\n📝 Transaction ID: ${tx.id}\n💰 Amount: ${ethers.formatEther(amount)} ETH\n📮 To: ${to}\n⏱️ Expires in: 5 hours\n🔐 Required signatures: ${requiredSignatures}\n\n🔗 Signature Link:\n${targetUrl}\n\nShare this link with other Safe owners to collect signatures. Once ${requiredSignatures} signatures are collected, I will automatically sign and execute the transaction.`,
     };
   },
 });
@@ -462,6 +492,107 @@ toolRegistry.register({
       safeAddress: params.safeAddress,
       assets: mockAssets,
       totalValueUSD: mockAssets.reduce((sum, asset) => sum + (asset.valueUSD || 0), 0),
+    };
+  },
+});
+
+// Tool: Request Admin Signature
+toolRegistry.register({
+  definition: {
+    name: "request_admin_signature",
+    description: "Request a signature from the DAO admin for authorization. This creates a dedicated signature page with link and QR code that can be shared.",
+    parameters: {
+      type: "object",
+      properties: {
+        daoId: {
+          type: "string",
+          description: "DAO ID",
+        },
+        title: {
+          type: "string",
+          description: "Title of the signature request",
+        },
+        description: {
+          type: "string",
+          description: "Detailed description of what is being authorized",
+        },
+        requiredSigner: {
+          type: "string",
+          description: "Ethereum address of the admin who must sign (optional, defaults to first Safe owner)",
+        },
+        expiresInHours: {
+          type: "number",
+          description: "Number of hours until the request expires (default: 24)",
+        },
+      },
+      required: ["daoId", "title", "description"],
+    },
+    category: "utility",
+  },
+  handler: async (params: { 
+    daoId: string; 
+    title: string; 
+    description: string; 
+    requiredSigner?: string;
+    expiresInHours?: number;
+  }) => {
+    const { daoId, title, description, requiredSigner, expiresInHours = 24 } = params;
+
+    // Get DAO to find admin address
+    const dao = await storage.getDao(daoId);
+    if (!dao) {
+      throw new Error(`DAO not found: ${daoId}`);
+    }
+
+    // Determine the required signer (use provided address or first Safe owner)
+    const signerAddress = requiredSigner || dao.safeOwners?.[0];
+    if (!signerAddress) {
+      throw new Error("No admin address available");
+    }
+
+    // Generate unique slug and URLs
+    const slug = generateSlug();
+    const targetUrl = generateSignatureUrl(slug);
+    const qrCodeDataUrl = await generateQRCode(targetUrl);
+    const expiresAt = createExpirationDate(expiresInHours);
+
+    // Create signature request in storage
+    const signatureRequest = await storage.createSignatureRequest({
+      slug,
+      daoId,
+      signatureType: "admin",
+      title,
+      description,
+      targetUrl,
+      qrCodeDataUrl,
+      relatedId: null,
+      requiredSignatures: 1,
+      currentSignatures: 0,
+      status: "pending",
+      expiresAt,
+      requiredSigner: signerAddress,
+    });
+
+    // Broadcast notification
+    agentEvents.emit("system_notification", {
+      daoId,
+      event: {
+        type: "signature_requested",
+        title: "Admin Signature Required",
+        description: `${title}\n\nSign at: ${targetUrl}`,
+      },
+    });
+
+    return {
+      requestId: signatureRequest.id,
+      title,
+      description,
+      signatureLink: targetUrl,
+      qrCode: qrCodeDataUrl,
+      requiredSigner: signerAddress,
+      expiresAt: expiresAt.toISOString(),
+      status: "pending",
+      message: `✅ Signature request created!\n\n📋 Title: ${title}\n📝 Description: ${description}\n\n🔐 Required signer: ${signerAddress.slice(0, 6)}...${signerAddress.slice(-4)}\n⏱️ Expires: ${expiresAt.toLocaleString()}\n\n🔗 Signature Link:\n${targetUrl}\n\nThe admin can scan the QR code or click the link above to sign.`,
     };
   },
 });

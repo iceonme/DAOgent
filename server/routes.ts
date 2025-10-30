@@ -6,6 +6,7 @@ import { agentService } from "./lib/agent-service";
 import { agentEvents } from "./lib/agent-tools";
 import { toolRegistry } from "./lib/tool-registry";
 import { anpProtocol } from "./lib/anp-protocol";
+import { insertSignatureRequestSchema } from "@shared/schema";
 
 // Import agent tools to register them
 import "./lib/agent-tools";
@@ -287,6 +288,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const transactions = await storage.getPendingTransactions(req.params.daoId);
       res.json(transactions);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ========== Signature Request APIs ==========
+
+  // Create signature request
+  app.post("/api/signature-requests", async (req, res) => {
+    try {
+      const validatedData = insertSignatureRequestSchema.parse(req.body);
+      const signatureRequest = await storage.createSignatureRequest(validatedData);
+      
+      res.json(signatureRequest);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Get signature request by ID
+  app.get("/api/signature-requests/:id", async (req, res) => {
+    try {
+      const signatureRequest = await storage.getSignatureRequest(req.params.id);
+      
+      if (!signatureRequest) {
+        return res.status(404).json({ error: "Signature request not found" });
+      }
+
+      res.json(signatureRequest);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get signature request by slug (public endpoint for signing page)
+  app.get("/api/signature-requests/slug/:slug", async (req, res) => {
+    try {
+      const signatureRequest = await storage.getSignatureRequestBySlug(req.params.slug);
+      
+      if (!signatureRequest) {
+        return res.status(404).json({ error: "Signature request not found" });
+      }
+
+      res.json(signatureRequest);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get pending signature requests for a DAO
+  app.get("/api/signature-requests/pending/:daoId", async (req, res) => {
+    try {
+      const requests = await storage.getPendingSignatureRequests(req.params.daoId);
+      res.json(requests);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

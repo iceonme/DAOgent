@@ -56,6 +56,33 @@ export const insertMultisigTransactionSchema = createInsertSchema(multisigTransa
 export type InsertMultisigTransaction = z.infer<typeof insertMultisigTransactionSchema>;
 export type MultisigTransaction = typeof multisigTransactions.$inferSelect;
 
+// Signature Requests (supports both admin authorization and multisig proposals)
+export const signatureRequests = pgTable("signature_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  slug: varchar("slug").notNull().unique(), // Short identifier for URL (e.g., "abc123")
+  daoId: varchar("dao_id").notNull(),
+  signatureType: text("signature_type").notNull(), // "admin" | "multisig"
+  title: text("title").notNull(),
+  description: text("description"),
+  targetUrl: text("target_url").notNull(), // Full signature link
+  qrCodeDataUrl: text("qr_code_data_url"), // QR code as data URL
+  relatedId: text("related_id"), // multisigTxId or other related entity ID
+  requiredSigner: text("required_signer"), // For admin type: the authorized signer address
+  requiredSignatures: integer("required_signatures"), // For multisig type: threshold
+  currentSignatures: integer("current_signatures").default(0),
+  status: text("status").notNull().default("pending"), // "pending" | "signed" | "expired"
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertSignatureRequestSchema = createInsertSchema(signatureRequests).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertSignatureRequest = z.infer<typeof insertSignatureRequestSchema>;
+export type SignatureRequest = typeof signatureRequests.$inferSelect;
+
 // Agent Events
 export const agentEvents = pgTable("agent_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

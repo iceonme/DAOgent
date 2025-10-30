@@ -3,6 +3,8 @@ import {
   type InsertDao,
   type MultisigTransaction,
   type InsertMultisigTransaction,
+  type SignatureRequest,
+  type InsertSignatureRequest,
   type AgentEvent,
   type InsertAgentEvent,
   type ChatMessage,
@@ -24,6 +26,13 @@ export interface IStorage {
   getPendingTransactions(daoId: string): Promise<MultisigTransaction[]>;
   updateMultisigTransaction(id: string, updates: Partial<MultisigTransaction>): Promise<MultisigTransaction | undefined>;
   addSignature(txId: string, signature: { address: string; signature: string; signedAt: string }): Promise<MultisigTransaction | undefined>;
+  
+  // Signature Request Operations
+  createSignatureRequest(req: InsertSignatureRequest): Promise<SignatureRequest>;
+  getSignatureRequest(id: string): Promise<SignatureRequest | undefined>;
+  getSignatureRequestBySlug(slug: string): Promise<SignatureRequest | undefined>;
+  updateSignatureRequest(id: string, updates: Partial<SignatureRequest>): Promise<SignatureRequest | undefined>;
+  getPendingSignatureRequests(daoId: string): Promise<SignatureRequest[]>;
   
   // Agent Event Operations
   createEvent(event: InsertAgentEvent): Promise<AgentEvent>;
@@ -47,6 +56,7 @@ export interface IStorage {
 export class MemStorage implements IStorage {
   private daos: Map<string, Dao>;
   private multisigTransactions: Map<string, MultisigTransaction>;
+  private signatureRequests: Map<string, SignatureRequest>;
   private events: Map<string, AgentEvent>;
   private chatMessages: Map<string, ChatMessage>;
   private workflows: Map<string, Workflow>;
@@ -55,6 +65,7 @@ export class MemStorage implements IStorage {
   constructor() {
     this.daos = new Map();
     this.multisigTransactions = new Map();
+    this.signatureRequests = new Map();
     this.events = new Map();
     this.chatMessages = new Map();
     this.workflows = new Map();
@@ -128,6 +139,42 @@ export class MemStorage implements IStorage {
     };
     this.multisigTransactions.set(txId, updated);
     return updated;
+  }
+
+  // Signature Request Operations
+  async createSignatureRequest(insertReq: InsertSignatureRequest): Promise<SignatureRequest> {
+    const id = randomUUID();
+    const req: SignatureRequest = {
+      ...insertReq,
+      id,
+      createdAt: new Date(),
+    };
+    this.signatureRequests.set(id, req);
+    return req;
+  }
+
+  async getSignatureRequest(id: string): Promise<SignatureRequest | undefined> {
+    return this.signatureRequests.get(id);
+  }
+
+  async getSignatureRequestBySlug(slug: string): Promise<SignatureRequest | undefined> {
+    return Array.from(this.signatureRequests.values())
+      .find(req => req.slug === slug);
+  }
+
+  async updateSignatureRequest(id: string, updates: Partial<SignatureRequest>): Promise<SignatureRequest | undefined> {
+    const req = this.signatureRequests.get(id);
+    if (!req) return undefined;
+    
+    const updated = { ...req, ...updates };
+    this.signatureRequests.set(id, updated);
+    return updated;
+  }
+
+  async getPendingSignatureRequests(daoId: string): Promise<SignatureRequest[]> {
+    return Array.from(this.signatureRequests.values())
+      .filter(req => req.daoId === daoId && req.status === "pending")
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
   // Agent Event Operations
