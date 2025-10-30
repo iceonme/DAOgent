@@ -194,14 +194,41 @@ export default function Dashboard() {
       const address = accounts[0];
       console.log('[Connect Wallet] ✅ Account received:', address);
 
-      // Get initial balance
-      let balance = await ethProvider.getBalance(address);
-      let balanceInEth = ethers.formatEther(balance);
-      console.log('[Connect Wallet] Initial balance:', balanceInEth, 'ETH');
+      // Get initial balance with timeout protection
+      let balance: bigint;
+      let balanceInEth: string;
+      try {
+        console.log('[Connect Wallet] Fetching balance...');
+        balance = await Promise.race([
+          ethProvider.getBalance(address),
+          new Promise<bigint>((_, reject) => 
+            setTimeout(() => reject(new Error('Balance fetch timeout')), 10000)
+          )
+        ]);
+        balanceInEth = ethers.formatEther(balance);
+        console.log('[Connect Wallet] Initial balance:', balanceInEth, 'ETH');
+      } catch (balanceError) {
+        console.log('[Connect Wallet] ⚠️ Failed to fetch balance, using 0:', balanceError);
+        balance = BigInt(0);
+        balanceInEth = '0.0';
+      }
 
-      // Check if on Base Sepolia
-      const network = await ethProvider.getNetwork();
-      console.log('[Connect Wallet] Current network chainId:', network.chainId.toString());
+      // Check if on Base Sepolia with timeout protection
+      let network;
+      try {
+        console.log('[Connect Wallet] Checking network...');
+        network = await Promise.race([
+          ethProvider.getNetwork(),
+          new Promise<any>((_, reject) => 
+            setTimeout(() => reject(new Error('Network check timeout')), 10000)
+          )
+        ]);
+        console.log('[Connect Wallet] Current network chainId:', network.chainId.toString());
+      } catch (networkError) {
+        console.log('[Connect Wallet] ⚠️ Failed to check network, assuming Base Sepolia:', networkError);
+        // Assume Base Sepolia if we can't check
+        network = { chainId: BigInt(84532) };
+      }
 
       if (network.chainId !== BigInt(84532)) {
         console.log('[Connect Wallet] Wrong network, attempting to switch to Base Sepolia...');
@@ -316,7 +343,10 @@ export default function Dashboard() {
       setIsConnecting(false);
       return { success: true, address };
     } catch (error: any) {
-      console.error("[Connect Wallet] ❌ Error:", error.code, error.message);
+      console.error("[Connect Wallet] ❌ Error:", error);
+      console.error("[Connect Wallet] Error code:", error.code);
+      console.error("[Connect Wallet] Error message:", error.message);
+      console.error("[Connect Wallet] Error stack:", error.stack);
       clearTimeout(timeoutId);
       setIsConnecting(false);
 
@@ -333,11 +363,19 @@ export default function Dashboard() {
           variant: "default"
         });
         return { success: false };
+      } else if (error.message?.includes('timeout') || error.message?.includes('circuit breaker')) {
+        console.log('[Connect Wallet] RPC timeout or circuit breaker error');
+        toast({
+          title: "网络连接超时",
+          description: "RPC节点响应缓慢，请稍后重试或切换网络",
+          variant: "destructive"
+        });
+        return { success: false };
       } else {
         console.log('[Connect Wallet] Unexpected error');
         toast({
           title: "连接失败",
-          description: error.message || "连接钱包时发生错误",
+          description: error.message?.slice(0, 100) || "连接钱包时发生错误",
           variant: "destructive"
         });
         return { success: false };
