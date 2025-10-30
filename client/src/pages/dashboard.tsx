@@ -353,24 +353,27 @@ export default function Dashboard() {
       title: "创建 Agent 钱包",
       description: "为AI Agent生成一个安全的以太坊钱包",
       status: currentStep >= 1 ? "completed" as const : "pending" as const,
-      action: currentStep === 0 ? handleCreateWallet : undefined,
+      action: handleCreateWallet,
       actionLabel: "发送请求给Agent",
+      disabled: currentStep >= 1, // Disable if already completed
     },
     {
       number: 2,
       title: "设置 Safe 多签钱包",
       description: "配置多签钱包(2个用户 + Agent,阈值:2),部署在 Base Sepolia 链上",
       status: currentStep >= 2 ? "completed" as const : "pending" as const,
-      action: currentStep === 1 ? handleSetupMultisig : undefined,
+      action: handleSetupMultisig,
       actionLabel: "发送请求给Agent",
+      disabled: currentStep < 1 || currentStep >= 2, // Disable if not ready or already completed
     },
     {
       number: 3,
       title: "部署 DAO 代币",
       description: "在 Base Sepolia 上发行DAO代币(UUPS代理),将50%转入金库",
       status: currentStep >= 3 ? "completed" as const : "pending" as const,
-      action: currentStep === 2 ? handleDeployToken : undefined,
+      action: handleDeployToken,
       actionLabel: "发送请求给Agent",
+      disabled: currentStep < 2 || currentStep >= 3, // Disable if not ready or already completed
     },
   ];
 

@@ -105,18 +105,8 @@ function AppContent() {
     }
   }, [chatHistory]);
 
-  // Listen for custom event from dashboard
-  useEffect(() => {
-    const handleSendMessage = (e: CustomEvent) => {
-      const { message } = e.detail;
-      sendMessageMutation.mutate(message);
-    };
-    
-    window.addEventListener('sendAgentMessage', handleSendMessage as EventListener);
-    return () => {
-      window.removeEventListener('sendAgentMessage', handleSendMessage as EventListener);
-    };
-  }, []);
+  // Create a stable callback for sending messages
+  const sendMessageRef = useRef<((message: string) => void) | null>(null);
 
   // Handle resize
   useEffect(() => {
@@ -226,6 +216,32 @@ function AppContent() {
       });
     },
   });
+
+  // Update the ref with current mutation
+  sendMessageRef.current = (message: string) => {
+    console.log('Sending message via ref:', message);
+    sendMessageMutation.mutate(message);
+  };
+
+  // Listen for custom event from dashboard
+  useEffect(() => {
+    const handleSendMessage = (e: CustomEvent) => {
+      console.log('Custom event received:', e.detail);
+      const { message } = e.detail;
+      if (sendMessageRef.current) {
+        sendMessageRef.current(message);
+      } else {
+        console.error('sendMessageRef.current is null');
+      }
+    };
+    
+    window.addEventListener('sendAgentMessage', handleSendMessage as EventListener);
+    console.log('Event listener added for sendAgentMessage');
+    return () => {
+      window.removeEventListener('sendAgentMessage', handleSendMessage as EventListener);
+      console.log('Event listener removed for sendAgentMessage');
+    };
+  }, []);
 
   // WebSocket connection
   const handleWebSocketEvent = useCallback((event: any) => {
