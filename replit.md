@@ -142,10 +142,40 @@ All DAO operations implemented as callable tools:
 - When threshold reached, Agent auto-signs to execute
 - UI shows: transaction details, signature status, wallet verification
 
+### Two-Phase Step State Management (October 30, 2025)
+**Critical Design: processingStep → setupStep Promotion**
+
+Implemented two-phase state synchronization to prevent race conditions between Agent responses and UI updates:
+
+**Phase 1: Tool Execution (processingStep)**
+- When Agent tool executes, backend sets `processingStep` field in DAO
+- Example: `create_agent_wallet` sets `processingStep = 1`
+- WebSocket broadcasts `tool_executed` event
+- Frontend displays step as "in_progress" (loading spinner)
+- **Key**: Agent is still generating response text
+
+**Phase 2: Message Completion (setupStep)**
+- After Agent message fully saved to chat history
+- `AgentService.promoteProcessingStep()` method called
+- Reads `dao.processingStep` → copies to `setupStep` → clears `processingStep`
+- WebSocket broadcasts state change
+- Frontend displays step as "completed" (checkmark)
+
+**Implementation Details**:
+- Backend: `server/lib/agent-service.ts` line 172-201 (promoteProcessingStep method)
+- Called in both streaming and non-streaming message paths
+- Frontend: `client/src/pages/dashboard.tsx` line 48 (reads dao.processingStep)
+- Status mapping in `getStepStatus()` function (line 648)
+
+**Benefits**:
+- No race conditions: Agent finishes speaking before UI shows completion
+- User sees real-time progress: "processing" → "completed" transition
+- Backend-managed state: no frontend state synchronization issues
+
 ### Wallet Connection UX (October 2025)
 Optimized wallet connection flow for seamless user experience:
 - **Auto-detection on page load**: Silent check using `eth_accounts` (no MetaMask popup)
-  - 10-second timeout protection to prevent UI hanging on slow/unavailable RPCs
+  - 20-second timeout protection to prevent UI hanging on slow/unavailable RPCs
   - Cleanup function ensures no state leaks on component unmount
   - Cancellation checks prevent stale updates after timeout
 - **Smart UI updates**: Header displays wallet address/balance when connected, or "Connect Wallet" button when not
@@ -164,6 +194,7 @@ Optimized wallet connection flow for seamless user experience:
   - User rejection (code 4001) - silent, no toast
   - Duplicate requests (code -32002) - friendly reminder
   - Network errors - specific user guidance
+- **Backend-only operations**: Creating Agent wallet no longer requires user wallet connection (Playwright-compatible)
 
 ### WebSocket Event System
 The application uses WebSocket for real-time bidirectional communication:
