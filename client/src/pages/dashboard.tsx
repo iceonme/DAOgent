@@ -18,10 +18,10 @@ export default function Dashboard() {
 
   // Wallet connection state
   const [walletAddress, setWalletAddress] = useState<string>("");
-  const [walletBalance, setWalletBalance] = useState<string>("");
-  const [provider, setProvider] = useState<ethers.BrowserProvider | null>(null);
-  const [isConnecting, setIsConnecting] = useState<boolean>(false);
-  
+  const [walletBalance, setWalletBalance] = useState<string>("0");
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [loadingSteps, setLoadingSteps] = useState<Set<number>>(new Set());
+
   // Fetch DAO data without polling (WebSocket will handle updates)
   const { data: dao, isLoading: isDaoLoading } = useQuery<Dao>({
     queryKey: ["/api/dao", daoId],
@@ -202,7 +202,7 @@ export default function Dashboard() {
         console.log('[Connect Wallet] Fetching balance...');
         balance = await Promise.race([
           ethProvider.getBalance(address),
-          new Promise<bigint>((_, reject) => 
+          new Promise<bigint>((_, reject) =>
             setTimeout(() => reject(new Error('Balance fetch timeout')), 10000)
           )
         ]);
@@ -220,7 +220,7 @@ export default function Dashboard() {
         console.log('[Connect Wallet] Checking network...');
         network = await Promise.race([
           ethProvider.getNetwork(),
-          new Promise<any>((_, reject) => 
+          new Promise<any>((_, reject) =>
             setTimeout(() => reject(new Error('Network check timeout')), 10000)
           )
         ]);
@@ -455,42 +455,54 @@ export default function Dashboard() {
     }
   };
 
-  // Listen for account changes
+  // Listen for wallet events
   useEffect(() => {
-    if (window.ethereum) {
-      const handleAccountsChanged = async (accounts: string[]) => {
-        if (accounts.length === 0) {
-          disconnectWallet();
-        } else {
-          // Use provided accounts instead of re-requesting
-          try {
-            const ethProvider = new ethers.BrowserProvider(window.ethereum as any);
-            const address = accounts[0];
-            const balance = await ethProvider.getBalance(address);
-            const balanceInEth = ethers.formatEther(balance);
-
-            setProvider(ethProvider);
-            setWalletAddress(address);
-            setWalletBalance(balanceInEth);
-          } catch (error) {
-            console.error("Failed to update account:", error);
+    const handleAccountsChanged = (accounts: string[]) => {
+      if (accounts.length === 0) {
+        disconnectWallet(); // Disconnect if accounts are empty
+      } else {
+        // Update address and re-fetch balance if connected
+        const newAddress = accounts[0];
+        if (newAddress !== walletAddress) {
+          setWalletAddress(newAddress);
+          // Attempt to re-fetch balance, handle potential errors
+          if (provider) {
+            provider.getBalance(newAddress).then(balance => {
+              setWalletBalance(ethers.formatEther(balance));
+            }).catch(error => {
+              console.error("Failed to fetch balance after account change:", error);
+              setWalletBalance("0"); // Reset balance if fetching fails
+            });
           }
         }
-      };
+      }
+    };
 
-      const handleChainChanged = () => {
-        window.location.reload();
-      };
+    const handleChainChanged = () => {
+      // Reload the page to ensure all states are reset and updated for the new network
+      window.location.reload();
+    };
 
+    const handleAgentComplete = () => {
+      // Clear all loading states when agent completes
+      setLoadingSteps(new Set());
+    };
+
+    if (window.ethereum) {
       window.ethereum.on('accountsChanged', handleAccountsChanged);
       window.ethereum.on('chainChanged', handleChainChanged);
-
-      return () => {
-        window.ethereum?.removeListener('accountsChanged', handleAccountsChanged);
-        window.ethereum?.removeListener('chainChanged', handleChainChanged);
-      };
     }
-  }, []);
+
+    window.addEventListener('agentProcessingComplete', handleAgentComplete);
+
+    return () => {
+      if (window.ethereum) {
+        window.ethereum.removeListener('accountsChanged', handleAccountsChanged);
+        window.ethereum.removeListener('chainChanged', handleChainChanged);
+      }
+      window.removeEventListener('agentProcessingComplete', handleAgentComplete);
+    };
+  }, [walletAddress, provider]); // Re-run effect if walletAddress or provider changes
 
   // Expose fundAgentWallet globally for chat integration
   useEffect(() => {
@@ -505,125 +517,53 @@ export default function Dashboard() {
     console.log('handleCreateWallet called');
     console.log('Current walletAddress:', walletAddress);
 
-    // Creating Agent wallet doesn't require user wallet connection
-    // Agent wallet is created on the backend
-    try {
-      const message = "请创建Agent钱包";
-      console.log('Dispatching CustomEvent with message:', message);
+    setLoadingSteps(prev => new Set(prev).add(1));
 
+    let userAddress = walletAddress;
+
+    if (!userAddress) {
+      console.log('Wallet not connected, attempting to connect...');
       toast({
-        title: "正在发送请求",
-        description: "Agent正在为您创建钱包..."
+        title: "正在连接钱包",
+        description: "请在MetaMask中批准连接请求"
       });
 
-      // Trigger message via custom event (will use streaming)
-      window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
-      console.log('CustomEvent dispatched successfully');
-    } catch (error: any) {
-      console.error('handleCreateWallet error:', error);
-      toast({ title: "错误", description: error.message, variant: "destructive" });
-    }
-  };
-
-  const handleSetupMultisig = async () => {
-    try {
-      if (!dao?.agentWalletAddress) {
-        toast({ title: "错误", description: "必须先创建Agent钱包并转账", variant: "destructive" });
-        return;
-      }
-      
-      if (currentStep < 3) {
-        toast({ title: "错误", description: "必须先为Agent账户转账", variant: "destructive" });
-        return;
-      }
-
-      let userAddress = walletAddress;
-
-      if (!userAddress) {
-        toast({
-          title: "正在连接钱包",
-          description: "请在MetaMask中批准连接请求"
+      const result = await connectWallet();
+      if (!result.success || !result.address) {
+        setLoadingSteps(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(1);
+          return newSet;
         });
-
-        const result = await connectWallet();
-        if (!result.success || !result.address) {
-          return; // User cancelled or connection failed
-        }
-
-        userAddress = result.address;
+        return; // User cancelled or connection failed
       }
 
-      // Auto-include admin and agent wallet, only need one more address
-      const message = `请创建Safe多签钱包,部署在Base Sepolia链上。所有者地址包括：管理员地址 ${userAddress} 和 Agent地址 ${dao.agentWalletAddress}。请询问我提供1个额外的以太坊地址作为第三个所有者。阈值设置为2。`;
-
-      toast({
-        title: "正在发送请求",
-        description: "Agent会询问您提供额外的地址..."
-      });
-
-      window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
-    } catch (error: any) {
-      toast({ title: "错误", description: error.message, variant: "destructive" });
+      userAddress = result.address;
     }
-  };
 
-  const handleDeployToken = async () => {
-    try {
-      if (currentStep < 4) {
-        toast({ title: "错误", description: "必须先完成前面的步骤", variant: "destructive" });
-        return;
-      }
-      
-      if (!dao?.safeAddress) {
-        toast({ title: "错误", description: "必须先创建Safe多签钱包", variant: "destructive" });
-        return;
-      }
+    const message = `请创建一个新的Agent钱包地址,管理员地址是 ${userAddress}`;
 
-      let userAddress = walletAddress;
+    toast({
+      title: "正在创建Agent钱包",
+      description: "Agent会为您创建一个新的钱包地址..."
+    });
 
-      if (!userAddress) {
-        toast({
-          title: "正在连接钱包",
-          description: "请在MetaMask中批准连接请求"
-        });
-
-        const result = await connectWallet();
-        if (!result.success || !result.address) {
-          return; // User cancelled or connection failed
-        }
-
-        userAddress = result.address;
-      }
-
-      const message = "请部署DAO治理代币，代币名称为'DAOgent Token'，符号为'DGT'，总供应量为1000000";
-
-      toast({
-        title: "正在发送请求",
-        description: "Agent正在为您部署代币..."
-      });
-
-      window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
-    } catch (error: any) {
-      toast({ title: "错误", description: error.message, variant: "destructive" });
-    }
-  };
-
-  // Helper function to determine step status
-  const getStepStatus = (stepNumber: number): "pending" | "in_progress" | "completed" | "failed" => {
-    // If this step is being processed by Agent (tool executed, agent responding)
-    if (processingStep === stepNumber) return "in_progress";
-    // If this step has been completed
-    if (currentStep >= stepNumber) return "completed";
-    // Otherwise pending
-    return "pending";
+    window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
   };
 
   const handleFundAgent = async () => {
     try {
-      if (!dao?.agentWalletAddress) {
-        toast({ title: "错误", description: "必须先创建Agent钱包", variant: "destructive" });
+      if (currentStep < 2) {
+        toast({ title: "错误", description: "必须先完成创建Agent钱包", variant: "destructive" });
         return;
       }
+
+      if (!dao?.agentWalletAddress) {
+        toast({ title: "错误", description: "Agent钱包地址未找到", variant: "destructive" });
+        return;
+      }
+
+      setLoadingSteps(prev => new Set(prev).add(2));
 
       let userAddress = walletAddress;
 
@@ -635,6 +575,11 @@ export default function Dashboard() {
 
         const result = await connectWallet();
         if (!result.success || !result.address) {
+          setLoadingSteps(prev => {
+            const newSet = new Set(prev);
+            newSet.delete(2);
+            return newSet;
+          });
           return; // User cancelled or connection failed
         }
 
@@ -652,14 +597,142 @@ export default function Dashboard() {
       await queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
       await queryClient.refetchQueries({ queryKey: ["/api/dao", daoId] });
 
+      setLoadingSteps(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(2);
+        return newSet;
+      });
+
       toast({
         title: "转账成功",
         description: "已成功为Agent账户充值，可以继续下一步"
       });
     } catch (error: any) {
       console.error('[Fund Agent] Error:', error);
+      setLoadingSteps(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(2);
+        return newSet;
+      });
       toast({ title: "转账失败", description: error.message, variant: "destructive" });
     }
+  };
+
+  const handleCreateSafe = async () => {
+    try {
+      if (currentStep < 3) {
+        toast({ title: "错误", description: "必须先完成前面的步骤", variant: "destructive" });
+        return;
+      }
+
+      if (!dao?.agentWalletAddress) {
+        toast({ title: "错误", description: "必须先创建Agent钱包", variant: "destructive" });
+        return;
+      }
+
+      setLoadingSteps(prev => new Set(prev).add(3));
+
+      let userAddress = walletAddress;
+
+      if (!userAddress) {
+        toast({
+          title: "正在连接钱包",
+          description: "请在MetaMask中批准连接请求"
+        });
+
+        const result = await connectWallet();
+        if (!result.success || !result.address) {
+          setLoadingSteps(prev => {
+            const newSet = new Set(prev);
+            newSet.delete(3);
+            return newSet;
+          });
+          return; // User cancelled or connection failed
+        }
+
+        userAddress = result.address;
+      }
+
+      // Auto-include admin and agent wallet, only need one more address
+      const message = `请创建Safe多签钱包,部署在Base Sepolia链上。所有者地址包括：管理员地址 ${userAddress} 和 Agent地址 ${dao.agentWalletAddress}。请询问我提供1个额外的以太坊地址作为第三个所有者。阈值设置为2。`;
+
+      toast({
+        title: "正在发送请求",
+        description: "Agent会询问您提供额外的地址..."
+      });
+
+      window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
+    } catch (error: any) {
+      setLoadingSteps(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(3);
+        return newSet;
+      });
+      toast({ title: "错误", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleDeployToken = async () => {
+    try {
+      if (currentStep < 4) {
+        toast({ title: "错误", description: "必须先完成前面的步骤", variant: "destructive" });
+        return;
+      }
+
+      if (!dao?.safeAddress) {
+        toast({ title: "错误", description: "必须先创建Safe多签钱包", variant: "destructive" });
+        return;
+      }
+
+      setLoadingSteps(prev => new Set(prev).add(4));
+
+      let userAddress = walletAddress;
+
+      if (!userAddress) {
+        toast({
+          title: "正在连接钱包",
+          description: "请在MetaMask中批准连接请求"
+        });
+
+        const result = await connectWallet();
+        if (!result.success || !result.address) {
+          setLoadingSteps(prev => {
+            const newSet = new Set(prev);
+            newSet.delete(4);
+            return newSet;
+          });
+          return; // User cancelled or connection failed
+        }
+
+        userAddress = result.address;
+      }
+
+      const message = `请在Base Sepolia链上部署一个DAO治理代币,名称为UUPS,符号为UPS,总供应量为10000000,decimals为18。部署后将50%的代币转入Safe多签钱包地址: ${dao.safeAddress}。请使用我的钱包地址 ${userAddress} 进行部署。`;
+
+      toast({
+        title: "正在发送请求",
+        description: "Agent将部署代币并转账..."
+      });
+
+      window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
+    } catch (error: any) {
+      setLoadingSteps(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(4);
+        return newSet;
+      });
+      toast({ title: "错误", description: error.message, variant: "destructive" });
+    }
+  };
+
+  // Helper function to determine step status
+  const getStepStatus = (stepNumber: number): "pending" | "in_progress" | "completed" | "failed" => {
+    // If this step is being processed by Agent (tool executed, agent responding)
+    if (processingStep === stepNumber) return "in_progress";
+    // If this step has been completed
+    if (currentStep >= stepNumber) return "completed";
+    // Otherwise pending
+    return "pending";
   };
 
   const setupSteps = [
@@ -671,37 +744,41 @@ export default function Dashboard() {
         : "点击按钮将自动连接您的钱包并创建Agent钱包",
       status: getStepStatus(1),
       action: handleCreateWallet,
-      actionLabel: walletAddress ? "创建Agent钱包" : "连接钱包并创建",
-      disabled: currentStep >= 1 || processingStep !== null, // Disable if already completed or any step is processing
+      actionLabel: "创建Agent钱包",
+      disabled: loadingSteps.has(1) || dao?.processingStep === 1
     },
     {
       number: 2,
       title: "为 Agent 账户转账",
-      description: dao?.agentWalletAddress 
+      description: dao?.agentWalletAddress
         ? `Agent地址: ${dao.agentWalletAddress.slice(0, 6)}...${dao.agentWalletAddress.slice(-4)} - 转账 0.001 ETH 用于后续操作`
-        : "转账 0.001 ETH 到 Agent 账户，用于支付 Gas 费用",
+        : "等待创建Agent钱包...",
       status: getStepStatus(2),
       action: handleFundAgent,
       actionLabel: "转账到Agent账户",
-      disabled: currentStep < 1 || currentStep >= 2 || processingStep !== null, // Disable if not ready, already completed, or any step is processing
+      disabled: loadingSteps.has(2) || dao?.processingStep === 2
     },
     {
       number: 3,
       title: "设置 Safe 多签钱包",
-      description: "配置多签钱包(2个用户 + Agent,阈值:2),部署在 Base Sepolia 链上",
+      description: dao?.safeAddress
+        ? `Safe地址: ${dao.safeAddress.slice(0, 6)}...${dao.safeAddress.slice(-4)} - 配置多签钱包(2个用户 + Agent,阈值2)`
+        : "等待完成前面步骤后创建Safe多签钱包",
       status: getStepStatus(3),
-      action: handleSetupMultisig,
-      actionLabel: "发送请求给Agent",
-      disabled: currentStep < 3 || currentStep >= 4 || processingStep !== null, // Disable if not ready, already completed, or any step is processing
+      action: handleCreateSafe,
+      actionLabel: "创建Safe多签",
+      disabled: loadingSteps.has(3) || dao?.processingStep === 3
     },
     {
       number: 4,
       title: "部署 DAO 代币",
-      description: "在 Base Sepolia 上发行DAO代币(UUPS代理),将50%转入金库",
+      description: dao?.tokenAddress
+        ? `代币地址: ${dao.tokenAddress.slice(0, 6)}...${dao.tokenAddress.slice(-4)} - 在Base Sepolia上发行DAO治理代币(UUPS代币)`
+        : "等待Safe多签创建后部署DAO治理代币",
       status: getStepStatus(4),
       action: handleDeployToken,
-      actionLabel: "发送请求给Agent",
-      disabled: currentStep < 4 || currentStep >= 5 || processingStep !== null, // Disable if not ready, already completed, or any step is processing
+      actionLabel: "部署DAO代币",
+      disabled: loadingSteps.has(4) || dao?.processingStep === 4
     },
   ];
 

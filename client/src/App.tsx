@@ -288,6 +288,8 @@ function AppContent() {
         queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
         queryClient.invalidateQueries({ queryKey: ["/api/events", daoId] });
         setAgentStatus("online");
+        // Dispatch event to clear loading states in dashboard
+        window.dispatchEvent(new CustomEvent('agentProcessingComplete'));
         break;
 
       case "system_event":
