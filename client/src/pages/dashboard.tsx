@@ -41,8 +41,8 @@ export default function Dashboard() {
   const isInitialized = dao?.isInitialized || false;
   const currentStep = dao?.setupStep || 0;
 
-  // Connect wallet function
-  const connectWallet = async () => {
+  // Connect wallet function - returns true if successful
+  const connectWallet = async (): Promise<boolean> => {
     try {
       if (!window.ethereum) {
         toast({
@@ -50,7 +50,7 @@ export default function Dashboard() {
           description: "请安装MetaMask或其他Web3钱包",
           variant: "destructive"
         });
-        return;
+        return false;
       }
 
       const ethProvider = new ethers.BrowserProvider(window.ethereum);
@@ -66,8 +66,7 @@ export default function Dashboard() {
       if (network.chainId !== BigInt(84532)) {
         toast({
           title: "网络错误",
-          description: "请切换到Base Sepolia测试网 (Chain ID: 84532)",
-          variant: "destructive"
+          description: "正在切换到Base Sepolia测试网...",
         });
 
         // Try to switch network
@@ -76,6 +75,12 @@ export default function Dashboard() {
             method: 'wallet_switchEthereumChain',
             params: [{ chainId: '0x14a34' }], // 84532 in hex
           });
+          
+          // After switching, re-check
+          const newNetwork = await ethProvider.getNetwork();
+          if (newNetwork.chainId !== BigInt(84532)) {
+            return false;
+          }
         } catch (switchError: any) {
           if (switchError.code === 4902) {
             // Network not added, add it
@@ -96,16 +101,20 @@ export default function Dashboard() {
                 description: "无法添加Base Sepolia网络，请手动添加",
                 variant: "destructive"
               });
+              return false;
             }
+          } else if (switchError.code === 4001) {
+            // User rejected
+            return false;
           } else {
             toast({
               title: "切换网络失败",
               description: switchError.message || "请手动切换到Base Sepolia网络",
               variant: "destructive"
             });
+            return false;
           }
         }
-        return;
       }
 
       setProvider(ethProvider);
@@ -116,13 +125,18 @@ export default function Dashboard() {
         title: "钱包已连接",
         description: `地址: ${address.slice(0, 6)}...${address.slice(-4)}`
       });
+      
+      return true;
     } catch (error: any) {
       console.error("Connect wallet error:", error);
-      toast({
-        title: "连接失败",
-        description: error.message,
-        variant: "destructive"
-      });
+      if (error.code !== 4001) { // Don't show error if user rejected
+        toast({
+          title: "连接失败",
+          description: error.message,
+          variant: "destructive"
+        });
+      }
+      return false;
     }
   };
 
@@ -242,9 +256,12 @@ export default function Dashboard() {
   const handleCreateWallet = async () => {
     // Check if wallet is connected, if not, connect it automatically
     if (!walletAddress) {
-      await connectWallet();
-      return;
+      const connected = await connectWallet();
+      if (!connected) {
+        return; // User cancelled or connection failed
+      }
     }
+    
     try {
       const message = "请创建Agent钱包";
 
@@ -268,8 +285,10 @@ export default function Dashboard() {
       }
 
       if (!walletAddress) {
-        await connectWallet();
-        return;
+        const connected = await connectWallet();
+        if (!connected) {
+          return; // User cancelled or connection failed
+        }
       }
 
       // Auto-include admin and agent wallet, only need one more address
