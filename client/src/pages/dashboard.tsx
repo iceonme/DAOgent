@@ -322,22 +322,31 @@ export default function Dashboard() {
         return;
       }
 
-      if (!walletAddress) {
-        const connected = await connectWallet();
-        if (!connected) {
+      let userAddress = walletAddress;
+
+      if (!userAddress) {
+        toast({
+          title: "正在连接钱包",
+          description: "请在MetaMask中批准连接请求"
+        });
+        
+        const result = await connectWallet();
+        if (!result.success || !result.address) {
           return; // User cancelled or connection failed
         }
+        
+        userAddress = result.address;
       }
 
       // Auto-include admin and agent wallet, only need one more address
-      const message = `请创建Safe多签钱包,部署在Base Sepolia链上。所有者地址包括：管理员地址 ${walletAddress} 和 Agent地址 ${dao.agentWalletAddress}。请询问我提供1个额外的以太坊地址作为第三个所有者。阈值设置为2。`;
+      const message = `请创建Safe多签钱包,部署在Base Sepolia链上。所有者地址包括：管理员地址 ${userAddress} 和 Agent地址 ${dao.agentWalletAddress}。请询问我提供1个额外的以太坊地址作为第三个所有者。阈值设置为2。`;
+
+      toast({
+        title: "正在发送请求",
+        description: "Agent会询问您提供额外的地址..."
+      });
 
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
-
-      toast({ 
-        title: "已发送请求", 
-        description: "Agent会询问您提供一个额外的地址，请在右侧聊天界面输入" 
-      });
     } catch (error: any) {
       toast({ title: "错误", description: error.message, variant: "destructive" });
     }
@@ -350,19 +359,30 @@ export default function Dashboard() {
         return;
       }
 
-      if (!walletAddress) {
-        await connectWallet();
-        return;
+      let userAddress = walletAddress;
+
+      if (!userAddress) {
+        toast({
+          title: "正在连接钱包",
+          description: "请在MetaMask中批准连接请求"
+        });
+        
+        const result = await connectWallet();
+        if (!result.success || !result.address) {
+          return; // User cancelled or connection failed
+        }
+        
+        userAddress = result.address;
       }
 
       const message = "请部署DAO治理代币，代币名称为'DAOgent Token'，符号为'DGT'，总供应量为1000000";
 
-      window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
-
-      toast({ 
-        title: "已发送请求", 
-        description: "Agent正在为您部署代币，请在右侧聊天界面查看进度" 
+      toast({
+        title: "正在发送请求",
+        description: "Agent正在为您部署代币..."
       });
+
+      window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
     } catch (error: any) {
       toast({ title: "错误", description: error.message, variant: "destructive" });
     }
