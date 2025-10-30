@@ -100,7 +100,7 @@ function AppContent() {
   });
 
   useEffect(() => {
-    if (chatHistory) {
+    if (chatHistory && Array.isArray(chatHistory)) {
       setMessages(chatHistory);
     }
   }, [chatHistory]);

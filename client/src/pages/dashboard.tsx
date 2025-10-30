@@ -271,25 +271,34 @@ export default function Dashboard() {
   }, [fundAgentWallet]);
 
   const handleCreateWallet = async () => {
+    console.log('handleCreateWallet called');
+    console.log('Current walletAddress:', walletAddress);
+    
     // Check if wallet is connected, if not, connect it automatically
     if (!walletAddress) {
+      console.log('Wallet not connected, attempting to connect...');
       const connected = await connectWallet();
+      console.log('Connect result:', connected);
       if (!connected) {
+        console.log('User cancelled or connection failed');
         return; // User cancelled or connection failed
       }
     }
     
     try {
       const message = "请创建Agent钱包";
+      console.log('Dispatching CustomEvent with message:', message);
 
       // Trigger message via custom event (will use streaming)
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
+      console.log('CustomEvent dispatched successfully');
 
       toast({ 
         title: "已发送请求", 
         description: "Agent正在为您创建钱包，请在右侧聊天界面查看进度" 
       });
     } catch (error: any) {
+      console.error('handleCreateWallet error:', error);
       toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
