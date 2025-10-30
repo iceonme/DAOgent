@@ -567,7 +567,7 @@ export default function Dashboard() {
         return;
       }
       
-      if (currentStep < 2) {
+      if (currentStep < 3) {
         toast({ title: "错误", description: "必须先为Agent账户转账", variant: "destructive" });
         return;
       }
@@ -608,7 +608,7 @@ export default function Dashboard() {
 
   const handleDeployToken = async () => {
     try {
-      if (currentStep < 3) {
+      if (currentStep < 4) {
         toast({ title: "错误", description: "必须先完成前面的步骤", variant: "destructive" });
         return;
       }
@@ -687,9 +687,9 @@ export default function Dashboard() {
       // Call the existing fundAgentWallet function
       await fundAgentWallet("0.001");
 
-      // After successful transfer, update DAO step
-      const response = await apiRequest("PATCH", `/api/dao/${daoId}`, { setupStep: 2 });
-      console.log('[Fund Agent] DAO updated:', response);
+      // After successful transfer, update DAO step to 3 (step 2 completed, ready for step 3)
+      const response = await apiRequest("PATCH", `/api/dao/${daoId}`, { setupStep: 3 });
+      console.log('[Fund Agent] DAO updated to step 3:', response);
 
       // Force refresh DAO data
       await queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
@@ -739,7 +739,7 @@ export default function Dashboard() {
       status: getStepStatus(3),
       action: handleSetupMultisig,
       actionLabel: "发送请求给Agent",
-      disabled: currentStep < 2 || currentStep >= 3 || processingStep !== null, // Disable if not ready, already completed, or any step is processing
+      disabled: currentStep < 3 || currentStep >= 4 || processingStep !== null, // Disable if not ready, already completed, or any step is processing
     },
     {
       number: 4,
@@ -748,7 +748,7 @@ export default function Dashboard() {
       status: getStepStatus(4),
       action: handleDeployToken,
       actionLabel: "发送请求给Agent",
-      disabled: currentStep < 3 || currentStep >= 4 || processingStep !== null, // Disable if not ready, already completed, or any step is processing
+      disabled: currentStep < 4 || currentStep >= 5 || processingStep !== null, // Disable if not ready, already completed, or any step is processing
     },
   ];
 
