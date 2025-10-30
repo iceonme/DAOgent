@@ -43,12 +43,12 @@ export default function Dashboard() {
   const isInitialized = dao?.isInitialized || false;
   const currentStep = dao?.setupStep || 0;
 
-  // Connect wallet function - returns true if successful
-  const connectWallet = async (): Promise<boolean> => {
+  // Connect wallet function - returns address if successful
+  const connectWallet = async (): Promise<{ success: boolean; address?: string }> => {
     // Prevent duplicate connection requests
     if (isConnecting) {
       console.log("Connection already in progress, please wait...");
-      return false;
+      return { success: false };
     }
     
     try {
@@ -58,7 +58,7 @@ export default function Dashboard() {
           description: "请安装MetaMask或其他Web3钱包",
           variant: "destructive"
         });
-        return false;
+        return { success: false };
       }
 
       setIsConnecting(true);
@@ -90,7 +90,7 @@ export default function Dashboard() {
           const newNetwork = await ethProvider.getNetwork();
           if (newNetwork.chainId !== BigInt(84532)) {
             setIsConnecting(false);
-            return false;
+            return { success: false };
           }
         } catch (switchError: any) {
           if (switchError.code === 4902) {
@@ -113,12 +113,12 @@ export default function Dashboard() {
                 variant: "destructive"
               });
               setIsConnecting(false);
-              return false;
+              return { success: false };
             }
           } else if (switchError.code === 4001) {
             // User rejected
             setIsConnecting(false);
-            return false;
+            return { success: false };
           } else {
             toast({
               title: "切换网络失败",
@@ -126,7 +126,7 @@ export default function Dashboard() {
               variant: "destructive"
             });
             setIsConnecting(false);
-            return false;
+            return { success: false };
           }
         }
       }
@@ -141,7 +141,7 @@ export default function Dashboard() {
       });
       
       setIsConnecting(false);
-      return true;
+      return { success: true, address };
     } catch (error: any) {
       console.error("Connect wallet error:", error);
       setIsConnecting(false);
@@ -153,7 +153,7 @@ export default function Dashboard() {
           variant: "destructive"
         });
       }
-      return false;
+      return { success: false };
     }
   };
 
