@@ -45,74 +45,166 @@ export default function Dashboard() {
 
   // Check existing wallet connection on page load (silent check, no MetaMask popup)
   useEffect(() => {
+    console.log('[Wallet Auto-Detect] Starting auto-detection...');
+    
+    let timeoutId: NodeJS.Timeout | null = null;
+    let cancelled = false;
+    
     const checkExistingConnection = async () => {
-      if (!window.ethereum) return;
+      if (!window.ethereum) {
+        console.log('[Wallet Auto-Detect] No Web3 provider found (window.ethereum is undefined)');
+        return;
+      }
+      
+      console.log('[Wallet Auto-Detect] Web3 provider detected, checking accounts...');
+      
+      // Add 10 second timeout for the entire auto-detection process
+      timeoutId = setTimeout(() => {
+        if (!cancelled) {
+          console.log('[Wallet Auto-Detect] ⚠️ Auto-detection timeout (10s) - RPC may be slow or unavailable');
+          cancelled = true;
+        }
+      }, 10000);
       
       try {
         const ethProvider = new ethers.BrowserProvider(window.ethereum);
         // Use eth_accounts instead of eth_requestAccounts to avoid popup
         const accounts = await ethProvider.send("eth_accounts", []);
         
+        if (cancelled) {
+          console.log('[Wallet Auto-Detect] Cancelled due to timeout');
+          return;
+        }
+        
+        console.log('[Wallet Auto-Detect] eth_accounts returned:', accounts.length, 'accounts');
+        
         if (accounts.length > 0) {
           const address = accounts[0];
+          console.log('[Wallet Auto-Detect] Found account:', address);
+          
           const balance = await ethProvider.getBalance(address);
+          
+          if (cancelled) {
+            console.log('[Wallet Auto-Detect] Cancelled due to timeout after getBalance');
+            return;
+          }
+          
           const balanceInEth = ethers.formatEther(balance);
+          console.log('[Wallet Auto-Detect] Balance:', balanceInEth, 'ETH');
           
           // Check if on Base Sepolia
           const network = await ethProvider.getNetwork();
+          
+          if (cancelled) {
+            console.log('[Wallet Auto-Detect] Cancelled due to timeout after getNetwork');
+            return;
+          }
+          
+          console.log('[Wallet Auto-Detect] Network chainId:', network.chainId.toString());
+          
           if (network.chainId === BigInt(84532)) {
             setProvider(ethProvider);
             setWalletAddress(address);
             setWalletBalance(balanceInEth);
-            console.log('Auto-detected wallet connection:', address);
+            console.log('[Wallet Auto-Detect] ✅ Auto-detected wallet connection:', address);
           } else {
-            console.log('Wallet connected but on wrong network:', network.chainId.toString());
+            console.log('[Wallet Auto-Detect] ❌ Wrong network. Expected Base Sepolia (84532), got:', network.chainId.toString());
             toast({
               title: "网络错误",
               description: "检测到您的钱包已连接，但不在Base Sepolia网络。请手动切换网络。",
               variant: "destructive"
             });
           }
+        } else {
+          console.log('[Wallet Auto-Detect] No accounts found (user has not connected wallet to this site)');
         }
-      } catch (error) {
-        console.log('No existing wallet connection');
+      } catch (error: any) {
+        if (!cancelled) {
+          console.log('[Wallet Auto-Detect] Error during auto-detection:', error.message || error);
+        }
+      } finally {
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+        }
       }
     };
     
     checkExistingConnection();
+    
+    // Cleanup function
+    return () => {
+      cancelled = true;
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+    };
   }, []);
 
   // Connect wallet function - returns address if successful
   const connectWallet = async (): Promise<{ success: boolean; address?: string }> => {
+    console.log('[Connect Wallet] Function called, isConnecting:', isConnecting);
+    
     // Prevent duplicate connection requests
     if (isConnecting) {
-      console.log("Connection already in progress, please wait...");
+      console.log("[Connect Wallet] ❌ Connection already in progress, rejecting duplicate request");
+      toast({
+        title: "请稍候",
+        description: "正在连接钱包，请等待当前连接完成",
+        variant: "default"
+      });
       return { success: false };
     }
     
-    try {
-      if (!window.ethereum) {
-        toast({
-          title: "未检测到钱包",
-          description: "请安装MetaMask或其他Web3钱包",
-          variant: "destructive"
-        });
-        return { success: false };
-      }
+    if (!window.ethereum) {
+      console.log('[Connect Wallet] ❌ No Web3 provider found');
+      toast({
+        title: "未检测到钱包",
+        description: "请安装MetaMask或其他Web3钱包",
+        variant: "destructive"
+      });
+      return { success: false };
+    }
 
-      setIsConnecting(true);
-      
+    console.log('[Connect Wallet] Starting connection process...');
+    setIsConnecting(true);
+    
+    // Add timeout protection - reset isConnecting after 30 seconds
+    const timeoutId = setTimeout(() => {
+      console.log('[Connect Wallet] ⚠️ Connection timeout (30s) - resetting isConnecting state');
+      setIsConnecting(false);
+      toast({
+        title: "连接超时",
+        description: "钱包连接超时，请重试",
+        variant: "destructive"
+      });
+    }, 30000);
+    
+    try {
+      console.log('[Connect Wallet] Requesting accounts...');
       const ethProvider = new ethers.BrowserProvider(window.ethereum);
       const accounts = await ethProvider.send("eth_requestAccounts", []);
+      
+      if (!accounts || accounts.length === 0) {
+        console.log('[Connect Wallet] ❌ No accounts returned');
+        clearTimeout(timeoutId);
+        setIsConnecting(false);
+        return { success: false };
+      }
+      
       const address = accounts[0];
+      console.log('[Connect Wallet] ✅ Account received:', address);
 
-      // Get balance
-      const balance = await ethProvider.getBalance(address);
-      const balanceInEth = ethers.formatEther(balance);
+      // Get initial balance
+      let balance = await ethProvider.getBalance(address);
+      let balanceInEth = ethers.formatEther(balance);
+      console.log('[Connect Wallet] Initial balance:', balanceInEth, 'ETH');
 
       // Check if on Base Sepolia
       const network = await ethProvider.getNetwork();
+      console.log('[Connect Wallet] Current network chainId:', network.chainId.toString());
+      
       if (network.chainId !== BigInt(84532)) {
+        console.log('[Connect Wallet] Wrong network, attempting to switch to Base Sepolia...');
         toast({
           title: "网络错误",
           description: "正在切换到Base Sepolia测试网...",
@@ -124,16 +216,28 @@ export default function Dashboard() {
             method: 'wallet_switchEthereumChain',
             params: [{ chainId: '0x14a34' }], // 84532 in hex
           });
+          console.log('[Connect Wallet] ✅ Network switched successfully');
           
-          // After switching, re-check
+          // After switching, re-verify network and re-fetch balance
           const newNetwork = await ethProvider.getNetwork();
           if (newNetwork.chainId !== BigInt(84532)) {
+            console.log('[Connect Wallet] ❌ Network switch verification failed');
+            clearTimeout(timeoutId);
             setIsConnecting(false);
             return { success: false };
           }
+          
+          // Re-fetch balance on Base Sepolia
+          balance = await ethProvider.getBalance(address);
+          balanceInEth = ethers.formatEther(balance);
+          console.log('[Connect Wallet] Re-fetched balance after network switch:', balanceInEth, 'ETH');
+          
         } catch (switchError: any) {
+          console.log('[Connect Wallet] Network switch error:', switchError.code, switchError.message);
+          
           if (switchError.code === 4902) {
             // Network not added, add it
+            console.log('[Connect Wallet] Network not found, attempting to add Base Sepolia...');
             try {
               await window.ethereum.request({
                 method: 'wallet_addEthereumChain',
@@ -145,54 +249,99 @@ export default function Dashboard() {
                   blockExplorerUrls: ['https://sepolia.basescan.org']
                 }]
               });
+              console.log('[Connect Wallet] ✅ Base Sepolia network added successfully');
+              
+              // After adding network, re-verify we're on the correct chain
+              const newNetwork = await ethProvider.getNetwork();
+              if (newNetwork.chainId !== BigInt(84532)) {
+                console.log('[Connect Wallet] ❌ Still on wrong network after adding Base Sepolia');
+                toast({
+                  title: "网络切换失败",
+                  description: "已添加Base Sepolia但仍在错误网络上，请手动切换",
+                  variant: "destructive"
+                });
+                clearTimeout(timeoutId);
+                setIsConnecting(false);
+                return { success: false };
+              }
+              
+              // Re-fetch balance on the new network
+              balance = await ethProvider.getBalance(address);
+              balanceInEth = ethers.formatEther(balance);
+              console.log('[Connect Wallet] Re-fetched balance after adding network:', balanceInEth, 'ETH');
+              
             } catch (addError: any) {
+              console.log('[Connect Wallet] ❌ Failed to add network:', addError.message);
               toast({
                 title: "添加网络失败",
                 description: "无法添加Base Sepolia网络，请手动添加",
                 variant: "destructive"
               });
+              clearTimeout(timeoutId);
               setIsConnecting(false);
               return { success: false };
             }
           } else if (switchError.code === 4001) {
             // User rejected
+            console.log('[Connect Wallet] ❌ User rejected network switch');
+            clearTimeout(timeoutId);
             setIsConnecting(false);
             return { success: false };
           } else {
+            console.log('[Connect Wallet] ❌ Unknown network switch error');
             toast({
               title: "切换网络失败",
               description: switchError.message || "请手动切换到Base Sepolia网络",
               variant: "destructive"
             });
+            clearTimeout(timeoutId);
             setIsConnecting(false);
             return { success: false };
           }
         }
       }
 
+      // Set wallet state with the correct balance (either initial or after network switch)
       setProvider(ethProvider);
       setWalletAddress(address);
       setWalletBalance(balanceInEth);
 
+      console.log('[Connect Wallet] ✅ Wallet connected successfully');
       toast({
         title: "钱包已连接",
         description: `地址: ${address.slice(0, 6)}...${address.slice(-4)}`
       });
       
+      clearTimeout(timeoutId);
       setIsConnecting(false);
       return { success: true, address };
     } catch (error: any) {
-      console.error("Connect wallet error:", error);
+      console.error("[Connect Wallet] ❌ Error:", error.code, error.message);
+      clearTimeout(timeoutId);
       setIsConnecting(false);
       
-      if (error.code !== 4001 && error.error?.code !== -32002) { // Don't show error if user rejected or duplicate request
+      // Handle specific error codes
+      if (error.code === 4001) {
+        console.log('[Connect Wallet] User rejected the connection request');
+        // Don't show toast for user rejection
+        return { success: false };
+      } else if (error.code === -32002 || error.error?.code === -32002) {
+        console.log('[Connect Wallet] Duplicate request detected');
+        toast({
+          title: "请求待处理",
+          description: "请检查MetaMask是否有待处理的请求",
+          variant: "default"
+        });
+        return { success: false };
+      } else {
+        console.log('[Connect Wallet] Unexpected error');
         toast({
           title: "连接失败",
-          description: error.message,
+          description: error.message || "连接钱包时发生错误",
           variant: "destructive"
         });
+        return { success: false };
       }
-      return { success: false };
     }
   };
 
