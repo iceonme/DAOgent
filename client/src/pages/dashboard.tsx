@@ -559,7 +559,12 @@ export default function Dashboard() {
   const handleSetupMultisig = async () => {
     try {
       if (!dao?.agentWalletAddress) {
-        toast({ title: "错误", description: "必须先创建Agent钱包", variant: "destructive" });
+        toast({ title: "错误", description: "必须先创建Agent钱包并转账", variant: "destructive" });
+        return;
+      }
+      
+      if (currentStep < 2) {
+        toast({ title: "错误", description: "必须先为Agent账户转账", variant: "destructive" });
         return;
       }
 
@@ -582,8 +587,8 @@ export default function Dashboard() {
       // Auto-include admin and agent wallet, only need one more address
       const message = `请创建Safe多签钱包,部署在Base Sepolia链上。所有者地址包括：管理员地址 ${userAddress} 和 Agent地址 ${dao.agentWalletAddress}。请询问我提供1个额外的以太坊地址作为第三个所有者。阈值设置为2。`;
 
-      // Mark step 2 as processing
-      setProcessingStep(2);
+      // Mark step 3 as processing
+      setProcessingStep(3);
 
       toast({
         title: "正在发送请求",
@@ -599,6 +604,11 @@ export default function Dashboard() {
 
   const handleDeployToken = async () => {
     try {
+      if (currentStep < 3) {
+        toast({ title: "错误", description: "必须先完成前面的步骤", variant: "destructive" });
+        return;
+      }
+      
       if (!dao?.safeAddress) {
         toast({ title: "错误", description: "必须先创建Safe多签钱包", variant: "destructive" });
         return;
@@ -622,8 +632,8 @@ export default function Dashboard() {
 
       const message = "请部署DAO治理代币，代币名称为'DAOgent Token'，符号为'DGT'，总供应量为1000000";
 
-      // Mark step 3 as processing
-      setProcessingStep(3);
+      // Mark step 4 as processing
+      setProcessingStep(4);
 
       toast({
         title: "正在发送请求",
@@ -644,6 +654,52 @@ export default function Dashboard() {
     return "pending";
   };
 
+  const handleFundAgent = async () => {
+    try {
+      if (!dao?.agentWalletAddress) {
+        toast({ title: "错误", description: "必须先创建Agent钱包", variant: "destructive" });
+        return;
+      }
+
+      let userAddress = walletAddress;
+
+      if (!userAddress) {
+        toast({
+          title: "正在连接钱包",
+          description: "请在MetaMask中批准连接请求"
+        });
+
+        const result = await connectWallet();
+        if (!result.success || !result.address) {
+          return; // User cancelled or connection failed
+        }
+
+        userAddress = result.address;
+      }
+
+      // Mark step 2 as processing
+      setProcessingStep(2);
+
+      // Call the existing fundAgentWallet function
+      await fundAgentWallet("0.001");
+
+      // After successful transfer, update DAO step
+      await apiRequest("PATCH", `/api/dao/${daoId}`, { setupStep: 2 });
+
+      // Clear processing state and refresh DAO data
+      setProcessingStep(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
+
+      toast({
+        title: "转账成功",
+        description: "已成功为Agent账户充值，可以继续下一步"
+      });
+    } catch (error: any) {
+      setProcessingStep(null); // Clear processing state on error
+      toast({ title: "转账失败", description: error.message, variant: "destructive" });
+    }
+  };
+
   const setupSteps = [
     {
       number: 1,
@@ -658,21 +714,32 @@ export default function Dashboard() {
     },
     {
       number: 2,
-      title: "设置 Safe 多签钱包",
-      description: "配置多签钱包(2个用户 + Agent,阈值:2),部署在 Base Sepolia 链上",
+      title: "为 Agent 账户转账",
+      description: dao?.agentWalletAddress 
+        ? `Agent地址: ${dao.agentWalletAddress.slice(0, 6)}...${dao.agentWalletAddress.slice(-4)} - 转账 0.001 ETH 用于后续操作`
+        : "转账 0.001 ETH 到 Agent 账户，用于支付 Gas 费用",
       status: getStepStatus(2),
-      action: handleSetupMultisig,
-      actionLabel: "发送请求给Agent",
+      action: handleFundAgent,
+      actionLabel: "转账到Agent账户",
       disabled: currentStep < 1 || currentStep >= 2 || processingStep !== null, // Disable if not ready, already completed, or any step is processing
     },
     {
       number: 3,
-      title: "部署 DAO 代币",
-      description: "在 Base Sepolia 上发行DAO代币(UUPS代理),将50%转入金库",
+      title: "设置 Safe 多签钱包",
+      description: "配置多签钱包(2个用户 + Agent,阈值:2),部署在 Base Sepolia 链上",
       status: getStepStatus(3),
-      action: handleDeployToken,
+      action: handleSetupMultisig,
       actionLabel: "发送请求给Agent",
       disabled: currentStep < 2 || currentStep >= 3 || processingStep !== null, // Disable if not ready, already completed, or any step is processing
+    },
+    {
+      number: 4,
+      title: "部署 DAO 代币",
+      description: "在 Base Sepolia 上发行DAO代币(UUPS代理),将50%转入金库",
+      status: getStepStatus(4),
+      action: handleDeployToken,
+      actionLabel: "发送请求给Agent",
+      disabled: currentStep < 3 || currentStep >= 4 || processingStep !== null, // Disable if not ready, already completed, or any step is processing
     },
   ];
 

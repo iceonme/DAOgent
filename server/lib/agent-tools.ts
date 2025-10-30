@@ -40,11 +40,11 @@ toolRegistry.register({
       }, params.daoId);
     }
 
-    // Update DAO with agent wallet info
+    // Update DAO with agent wallet info and advance to the next setup step
     await storage.updateDao(params.daoId, {
       agentWalletAddress: wallet.address,
       agentPrivateKey: wallet.privateKey,
-      setupStep: 1,
+      setupStep: 1, // Step 1: Agent wallet created
     });
 
     // Broadcast workflow update (tool_executed is emitted by agent-service.ts)
@@ -61,6 +61,56 @@ toolRegistry.register({
     return {
       address: wallet.address,
       message: `Agent wallet created successfully: ${wallet.address}`,
+    };
+  },
+});
+
+// Tool: Fund Agent Wallet (New Step)
+toolRegistry.register({
+  definition: {
+    name: "fund_agent_wallet",
+    description: "Pre-fills information for transferring funds to the Agent account. User confirms to trigger wallet transfer.",
+    parameters: {
+      type: "object",
+      properties: {
+        daoId: {
+          type: "string",
+          description: "DAO ID",
+        },
+        amount: {
+          type: "string",
+          description: "Amount to transfer to the Agent wallet (e.g., '0.1' ETH)",
+        },
+        recipientAddress: {
+          type: "string",
+          description: "The Agent wallet address to receive funds",
+        },
+      },
+      required: ["daoId", "amount", "recipientAddress"],
+    },
+    category: "transfer",
+  },
+  handler: async (params: { daoId: string; amount: string; recipientAddress: string }) => {
+    // In a real application, this tool would likely interact with a wallet provider
+    // to pre-fill a transfer transaction. For this example, we'll just update the step.
+
+    // Update DAO with funding info and advance to the next setup step
+    await storage.updateDao(params.daoId, {
+      setupStep: 2, // Step 2: Agent wallet funded (or funding initiated)
+    });
+
+    agentEvents.emit("system_notification", {
+      daoId: params.daoId,
+      event: {
+        type: "workflow_updated",
+        title: "Agent 钱包资金已准备",
+        description: `请确认将 ${params.amount} 转入 Agent 钱包: ${params.recipientAddress}`,
+      },
+    });
+
+    return {
+      message: `Funding information prepared for Agent wallet ${params.recipientAddress}. Please confirm the transfer via your wallet.`,
+      step: 2,
     };
   },
 });
@@ -112,13 +162,13 @@ toolRegistry.register({
       deployerPrivateKey: dao.agentPrivateKey,
     });
 
-    // Update DAO with safe info
+    // Update DAO with Safe info and advance to the next setup step
     await storage.updateDao(params.daoId, {
       safeAddress,
-      safeOwners: owners,
       safeThreshold: threshold,
+      safeOwners: owners,
       network: network,
-      setupStep: 2,
+      setupStep: 3, // Step 3: Safe multisig deployed
     });
 
     // Broadcast workflow update (tool_executed is emitted by agent-service.ts)
@@ -191,12 +241,14 @@ toolRegistry.register({
     // Calculate half supply for Safe treasury (note: in real implementation, you'd transfer this)
     const halfSupply = BigInt(totalSupply) / BigInt(2);
 
-    // Update DAO with token info
+    // Update DAO with token info and mark as initialized
     await storage.updateDao(params.daoId, {
+      tokenAddress,
       tokenName: name,
       tokenSymbol: symbol,
-      tokenAddress,
-      setupStep: 3,
+      tokenTotalSupply: totalSupply.toString(),
+      setupStep: 4, // Step 4: DAO Token deployed
+      isInitialized: true,
     });
 
     // Broadcast workflow update (tool_executed is emitted by agent-service.ts)
@@ -322,7 +374,7 @@ toolRegistry.register({
     }
 
     // Update DAO status to reflect initialization if all steps are complete
-    if (dao.setupStep === 3 && !dao.isInitialized) {
+    if (dao.setupStep === 4 && !dao.isInitialized) { // Check for step 4 completion
       await storage.updateDao(params.daoId, { isInitialized: true });
     }
 
