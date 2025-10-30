@@ -40,11 +40,11 @@ toolRegistry.register({
       }, params.daoId);
     }
 
-    // Update DAO with agent wallet info and advance to the next setup step
+    // Update DAO with agent wallet info and mark step as processing
     await storage.updateDao(params.daoId, {
       agentWalletAddress: wallet.address,
       agentPrivateKey: wallet.privateKey,
-      setupStep: 1, // Step 1: Agent wallet created
+      processingStep: 1, // Step 1: Agent wallet created (processing)
     });
 
     // Broadcast workflow update (tool_executed is emitted by agent-service.ts)
@@ -94,9 +94,9 @@ toolRegistry.register({
     // In a real application, this tool would likely interact with a wallet provider
     // to pre-fill a transfer transaction. For this example, we'll just update the step.
 
-    // Update DAO with funding info and advance to the next setup step
+    // Update DAO with funding info and mark step as processing
     await storage.updateDao(params.daoId, {
-      setupStep: 2, // Step 2: Agent wallet funded (or funding initiated)
+      processingStep: 2, // Step 2: Agent wallet funded (processing)
     });
 
     agentEvents.emit("system_notification", {
@@ -162,13 +162,13 @@ toolRegistry.register({
       deployerPrivateKey: dao.agentPrivateKey,
     });
 
-    // Update DAO with Safe info and advance to the next setup step
+    // Update DAO with Safe info and mark step as processing
     await storage.updateDao(params.daoId, {
       safeAddress,
       safeThreshold: threshold,
       safeOwners: owners,
       network: network,
-      setupStep: 3, // Step 3: Safe multisig deployed
+      processingStep: 3, // Step 3: Safe multisig deployed (processing)
     });
 
     // Broadcast workflow update (tool_executed is emitted by agent-service.ts)
@@ -255,14 +255,14 @@ toolRegistry.register({
     const transferReceipt = await transferTx.wait();
     console.log(`✅ All tokens transferred to Safe. Block: ${transferReceipt?.blockNumber}`);
 
-    // Update DAO with token info and mark as initialized
+    // Update DAO with token info and mark step as processing
     await storage.updateDao(params.daoId, {
       tokenAddress,
       tokenName: name,
       tokenSymbol: symbol,
       tokenTotalSupply: totalSupply.toString(),
-      setupStep: 4, // Step 4: DAO Token deployed
-      isInitialized: true,
+      processingStep: 4, // Step 4: DAO Token deployed (processing)
+      // isInitialized will be set after agent response completes
     });
 
     // Broadcast workflow update (tool_executed is emitted by agent-service.ts)

@@ -22,9 +22,6 @@ export default function Dashboard() {
   const [provider, setProvider] = useState<ethers.BrowserProvider | null>(null);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
   
-  // Track which step is currently being processed by Agent
-  const [processingStep, setProcessingStep] = useState<number | null>(null);
-
   // Fetch DAO data without polling (WebSocket will handle updates)
   const { data: dao, isLoading: isDaoLoading } = useQuery<Dao>({
     queryKey: ["/api/dao", daoId],
@@ -45,14 +42,7 @@ export default function Dashboard() {
 
   const isInitialized = dao?.isInitialized || false;
   const currentStep = dao?.setupStep || 0;
-  
-  // Clear processingStep when currentStep changes (Agent completed the task)
-  useEffect(() => {
-    if (processingStep !== null && currentStep >= processingStep) {
-      console.log(`[Setup Progress] Step ${processingStep} completed, clearing processing state`);
-      setProcessingStep(null);
-    }
-  }, [currentStep, processingStep]);
+  const processingStep = dao?.processingStep || null;
 
   // Check existing wallet connection on page load (silent check, no MetaMask popup)
   useEffect(() => {
@@ -542,9 +532,6 @@ export default function Dashboard() {
       const message = "请创建Agent钱包";
       console.log('Dispatching CustomEvent with message:', message);
 
-      // Mark step 1 as processing
-      setProcessingStep(1);
-
       toast({
         title: "正在发送请求",
         description: "Agent正在为您创建钱包..."
@@ -555,7 +542,6 @@ export default function Dashboard() {
       console.log('CustomEvent dispatched successfully');
     } catch (error: any) {
       console.error('handleCreateWallet error:', error);
-      setProcessingStep(null); // Clear processing state on error
       toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
@@ -591,9 +577,6 @@ export default function Dashboard() {
       // Auto-include admin and agent wallet, only need one more address
       const message = `请创建Safe多签钱包,部署在Base Sepolia链上。所有者地址包括：管理员地址 ${userAddress} 和 Agent地址 ${dao.agentWalletAddress}。请询问我提供1个额外的以太坊地址作为第三个所有者。阈值设置为2。`;
 
-      // Mark step 3 as processing
-      setProcessingStep(3);
-
       toast({
         title: "正在发送请求",
         description: "Agent会询问您提供额外的地址..."
@@ -601,7 +584,6 @@ export default function Dashboard() {
 
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
     } catch (error: any) {
-      setProcessingStep(null); // Clear processing state on error
       toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
@@ -636,9 +618,6 @@ export default function Dashboard() {
 
       const message = "请部署DAO治理代币，代币名称为'DAOgent Token'，符号为'DGT'，总供应量为1000000";
 
-      // Mark step 4 as processing
-      setProcessingStep(4);
-
       toast({
         title: "正在发送请求",
         description: "Agent正在为您部署代币..."
@@ -646,15 +625,17 @@ export default function Dashboard() {
 
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
     } catch (error: any) {
-      setProcessingStep(null); // Clear processing state on error
       toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
 
   // Helper function to determine step status
   const getStepStatus = (stepNumber: number): "pending" | "in_progress" | "completed" | "failed" => {
+    // If this step is being processed by Agent (tool executed, agent responding)
     if (processingStep === stepNumber) return "in_progress";
+    // If this step has been completed
     if (currentStep >= stepNumber) return "completed";
+    // Otherwise pending
     return "pending";
   };
 
@@ -681,9 +662,6 @@ export default function Dashboard() {
         userAddress = result.address;
       }
 
-      // Mark step 2 as processing
-      setProcessingStep(2);
-
       // Call the existing fundAgentWallet function
       await fundAgentWallet("0.001");
 
@@ -695,16 +673,12 @@ export default function Dashboard() {
       await queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
       await queryClient.refetchQueries({ queryKey: ["/api/dao", daoId] });
 
-      // Clear processing state after data is refreshed
-      setProcessingStep(null);
-
       toast({
         title: "转账成功",
         description: "已成功为Agent账户充值，可以继续下一步"
       });
     } catch (error: any) {
       console.error('[Fund Agent] Error:', error);
-      setProcessingStep(null); // Clear processing state on error
       toast({ title: "转账失败", description: error.message, variant: "destructive" });
     }
   };

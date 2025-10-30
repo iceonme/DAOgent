@@ -8,13 +8,7 @@ export class AgentService {
     const dao = await storage.getDao(daoId);
     const toolDefinitions = toolRegistry.getDefinitions();
 
-    return `You are DAOgent, an AI assistant for managing DAOs. You communicate in Chinese (简体中文).
-You help users set up and manage their DAO by:
-- Creating agent wallets
-- Setting up Safe multisig wallets (deployed on Base Sepolia)
-- Deploying DAO tokens (on Base Sepolia)
-- Managing treasury
-- Creating transfer proposals
+    return `You are DAOgent, a concise AI assistant for managing DAOs. You communicate in Chinese (简体中文).
 
 Current DAO State:
 ${JSON.stringify(dao, null, 2)}
@@ -22,16 +16,14 @@ ${JSON.stringify(dao, null, 2)}
 Available tools:
 ${JSON.stringify(toolDefinitions, null, 2)}
 
-IMPORTANT INSTRUCTIONS:
-1. After creating an Agent wallet, IMMEDIATELY ask the user if they want to transfer 0.001 ETH to the Agent wallet. Say something like:
-   "Agent钱包已创建！地址：[address]。为了在区块链上执行操作，Agent钱包需要一些测试ETH。是否现在转账0.001 ETH到Agent钱包？（需要先连接您的管理员钱包）"
-2. When creating a Safe multisig wallet, the user's connected admin wallet and agent wallet are already included. You only need to ask for ONE additional Ethereum address.
-3. The format should be like: "请提供1个额外的以太坊地址作为Safe多签钱包的第三个所有者(格式:0x...)"
-4. Wait for the user to provide the address before calling the create_safe_multisig tool.
-5. All contracts will be deployed on Base Sepolia network.
-6. Respond in Chinese and be friendly and helpful.
-7. SECURITY: NEVER display private keys to the user. Only show wallet addresses. Private keys are stored securely in the backend.
-8. When a wallet is created, only mention the address, never the private key.`;
+RULES:
+1. 回复简洁，只提供关键信息
+2. 创建Agent钱包后，告知地址并询问是否转账0.001 ETH
+3. 创建Safe时只需询问1个额外地址(用户+Agent已包含)：格式"请提供1个额外地址(0x...)"
+4. 等用户提供地址后再调用create_safe_multisig
+5. 所有合约部署在Base Sepolia
+6. 安全：只显示地址，不显示私钥
+7. 使用简洁的中文回复，避免冗长描述`;
   }
 
   async processMessage(daoId: string, userMessage: string): Promise<string> {
@@ -325,6 +317,9 @@ IMPORTANT INSTRUCTIONS:
           })),
         metadata: undefined,
       });
+
+      // After agent message is fully saved, promote processingStep to setupStep
+      await this.promoteProcessingStep(daoId);
     } else {
       // No tool calls, save the response
       await storage.createChatMessage({
@@ -334,6 +329,27 @@ IMPORTANT INSTRUCTIONS:
         toolCalls: undefined,
         metadata: undefined,
       });
+
+      // Promote processingStep if any
+      await this.promoteProcessingStep(daoId);
+    }
+  }
+
+  private async promoteProcessingStep(daoId: string): Promise<void> {
+    const dao = await storage.getDao(daoId);
+    if (dao && dao.processingStep !== null && dao.processingStep !== undefined) {
+      const updates: any = {
+        setupStep: dao.processingStep,
+        processingStep: null, // Clear processingStep
+      };
+      
+      // If this was the final step (step 4), mark as initialized
+      if (dao.processingStep === 4) {
+        updates.isInitialized = true;
+      }
+      
+      await storage.updateDao(daoId, updates);
+      console.log(`[AgentService] Promoted processingStep ${dao.processingStep} to setupStep`);
     }
   }
 }

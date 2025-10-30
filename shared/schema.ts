@@ -18,6 +18,7 @@ export const daos = pgTable("daos", {
   tokenTotalSupply: text("token_total_supply"),
   network: text("network").default("sepolia"),
   setupStep: integer("setup_step").default(0),
+  processingStep: integer("processing_step"), // Step being processed (tool executing, agent responding)
   isInitialized: boolean("is_initialized").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
