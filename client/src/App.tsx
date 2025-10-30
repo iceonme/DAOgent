@@ -44,17 +44,19 @@ function AppContent() {
 
   // Initialize or load DAO with fixed default ID
   useEffect(() => {
+    let isMounted = true;
+    
     const initializeDao = async () => {
       const DEFAULT_DAO_ID = "default-dao-id";
       
       // Check if we already have daoId in state - avoid re-initialization
       if (daoId) {
         console.log('DAO already initialized:', daoId);
-        setIsInitializing(false);
+        if (isMounted) setIsInitializing(false);
         return;
       }
       
-      setIsInitializing(true);
+      if (isMounted) setIsInitializing(true);
       
       try {
         // Check if DAO exists using fetch (not apiRequest) to handle 404 gracefully
@@ -66,8 +68,10 @@ function AppContent() {
         if (response.ok) {
           const dao = await response.json();
           console.log('Using existing default DAO:', dao.id);
-          setDaoId(DEFAULT_DAO_ID);
-          localStorage.setItem("daoId", DEFAULT_DAO_ID);
+          if (isMounted) {
+            setDaoId(DEFAULT_DAO_ID);
+            localStorage.setItem("daoId", DEFAULT_DAO_ID);
+          }
         } else if (response.status === 404) {
           // DAO doesn't exist, create it silently (this is expected on first visit)
           console.log('Creating default DAO with ID:', DEFAULT_DAO_ID);
@@ -78,8 +82,10 @@ function AppContent() {
           
           const dao = await createResponse.json();
           console.log('Default DAO created:', dao.id);
-          setDaoId(DEFAULT_DAO_ID);
-          localStorage.setItem("daoId", DEFAULT_DAO_ID);
+          if (isMounted) {
+            setDaoId(DEFAULT_DAO_ID);
+            localStorage.setItem("daoId", DEFAULT_DAO_ID);
+          }
           // Don't show toast on initial creation to avoid noise
         } else {
           // Unexpected error status
@@ -87,21 +93,27 @@ function AppContent() {
         }
       } catch (error) {
         console.error("Failed to initialize DAO:", error);
-        toast({
-          title: "初始化失败",
-          description: error instanceof Error ? error.message : "无法初始化DAO,请刷新页面重试",
-          variant: "destructive",
-        });
-        // Set a fallback ID to prevent undefined
-        setDaoId(DEFAULT_DAO_ID);
-        localStorage.setItem("daoId", DEFAULT_DAO_ID);
+        if (isMounted) {
+          toast({
+            title: "初始化失败",
+            description: error instanceof Error ? error.message : "无法初始化DAO,请刷新页面重试",
+            variant: "destructive",
+          });
+          // Set a fallback ID to prevent undefined
+          setDaoId(DEFAULT_DAO_ID);
+          localStorage.setItem("daoId", DEFAULT_DAO_ID);
+        }
       } finally {
-        setIsInitializing(false);
+        if (isMounted) setIsInitializing(false);
       }
     };
 
     initializeDao();
-  }, [toast, daoId]);
+    
+    return () => {
+      isMounted = false;
+    };
+  }, [toast]);
 
   // Load chat history
   const { data: chatHistory } = useQuery({
