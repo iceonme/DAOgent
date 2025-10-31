@@ -8,6 +8,7 @@ import {
   deployERC20Token,
   getBalance,
   getTokenBalance,
+  getSigner,
 } from "./blockchain";
 import {
   generateSlug,
@@ -15,8 +16,6 @@ import {
   generateQRCode,
   createExpirationDate,
 } from "./signature-utils";
-
-export const agentEvents = new EventEmitter();
 
 // Tool: Create Agent Wallet
 toolRegistry.register({
