@@ -1,6 +1,7 @@
 import { ethers } from "ethers";
 import Safe, { PredictedSafeProps } from "@safe-global/protocol-kit";
 import { SafeAccountConfig } from "@safe-global/protocol-kit";
+import solc from "solc";
 
 // Base Sepolia configuration
 const BASE_SEPOLIA_RPC = "https://sepolia.base.org";
@@ -183,7 +184,54 @@ export async function deploySafeMultisig(params: {
 }
 
 /**
- * Deploy an ERC20 token contract using standard Solidity source code
+ * Compile Solidity source code using solc compiler
+ */
+function compileSolidity(source: string, contractName: string): { abi: any[]; bytecode: string } {
+  const input = {
+    language: "Solidity",
+    sources: {
+      "SimpleERC20.sol": {
+        content: source,
+      },
+    },
+    settings: {
+      outputSelection: {
+        "*": {
+          "*": ["abi", "evm.bytecode"],
+        },
+      },
+      optimizer: {
+        enabled: true,
+        runs: 200,
+      },
+    },
+  };
+
+  const output = JSON.parse(solc.compile(JSON.stringify(input)));
+
+  // Check for errors
+  if (output.errors) {
+    const errors = output.errors.filter((e: any) => e.severity === "error");
+    if (errors.length > 0) {
+      console.error("Solidity compilation errors:", errors);
+      throw new Error(`Compilation failed: ${errors[0].message}`);
+    }
+  }
+
+  const contract = output.contracts["SimpleERC20.sol"][contractName];
+  if (!contract) {
+    throw new Error(`Contract ${contractName} not found in compilation output`);
+  }
+
+  return {
+    abi: contract.abi,
+    bytecode: contract.evm.bytecode.object,
+  };
+}
+
+/**
+ * Deploy an ERC20 token contract using standard Solidity compilation
+ * This is the STANDARD and SECURE way to deploy smart contracts
  */
 export async function deployERC20Token(params: {
   name: string;
@@ -208,14 +256,17 @@ export async function deployERC20Token(params: {
       );
     }
 
-    // Compile the Solidity source code
-    const compiledContract = await ethers.getContractFactory(ERC20_ABI, ERC20_SOURCE, signer);
+    // Compile Solidity source code using solc (STANDARD approach)
+    console.log("Compiling Solidity contract...");
+    const { abi, bytecode } = compileSolidity(ERC20_SOURCE, "SimpleERC20");
+    console.log("✅ Contract compiled successfully");
+
+    // Create ContractFactory with compiled bytecode
+    const factory = new ethers.ContractFactory(abi, bytecode, signer);
 
     // Deploy the contract with constructor parameters
     console.log("Deploying contract with params:", { name, symbol, totalSupply });
-    const contract = await compiledContract.deploy(name, symbol, totalSupply, {
-      gasLimit: 2000000, // Ensure sufficient gas limit for deployment
-    });
+    const contract = await factory.deploy(name, symbol, totalSupply);
 
     const deployTx = contract.deploymentTransaction();
     console.log("Transaction sent:", deployTx?.hash);
