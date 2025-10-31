@@ -172,7 +172,9 @@ toolRegistry.register({
       },
       required: ["owners"],
     },
-    handler: async (params: { owners: string[]; threshold?: number; network?: string; daoId: string }) => {
+    category: "multisig",
+  },
+  handler: async (params: { owners: string[]; threshold?: number; network?: string; daoId: string }) => {
     const { owners, threshold = 2, network = "base-sepolia" } = params;
 
     // Validate owners
