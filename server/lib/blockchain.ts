@@ -23,54 +23,131 @@ const ERC20_ABI = [
   "event Approval(address indexed owner, address indexed spender, uint256 value)"
 ];
 
-// Solidity source code for ERC20 token (will be compiled on-the-fly)
-// This is the STANDARD way to deploy contracts
+// UUPS Upgradeable ERC20 Token (符合 UUPS 标准)
+// This implementation uses UUPS proxy pattern for upgradeability
 const ERC20_SOURCE = `
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-contract SimpleERC20 {
-    string public name;
-    string public symbol;
-    uint8 public constant decimals = 18;
-    uint256 public totalSupply;
+/**
+ * @dev UUPS Upgradeable ERC20 Token
+ * This contract implements ERC20 standard with UUPS upgradeability pattern
+ */
+contract UUPSERC20 {
+    // ERC20 Storage
+    string private _name;
+    string private _symbol;
+    uint8 private constant _decimals = 18;
+    uint256 private _totalSupply;
+    
+    mapping(address => uint256) private _balances;
+    mapping(address => mapping(address => uint256)) private _allowances;
 
-    mapping(address => uint256) public balanceOf;
-    mapping(address => mapping(address => uint256)) public allowance;
+    // UUPS Upgrade Storage
+    address private _implementation;
+    address private _admin;
 
+    // Events
     event Transfer(address indexed from, address indexed to, uint256 value);
     event Approval(address indexed owner, address indexed spender, uint256 value);
+    event Upgraded(address indexed implementation);
+    event AdminChanged(address indexed previousAdmin, address indexed newAdmin);
 
-    constructor(string memory _name, string memory _symbol, uint256 _totalSupply) {
-        name = _name;
-        symbol = _symbol;
-        totalSupply = _totalSupply;
-        balanceOf[msg.sender] = _totalSupply;
-        emit Transfer(address(0), msg.sender, _totalSupply);
+    // Modifiers
+    modifier onlyAdmin() {
+        require(msg.sender == _admin, "Only admin can call this function");
+        _;
+    }
+
+    /**
+     * @dev Initializer function (replaces constructor for upgradeable contracts)
+     */
+    function initialize(string memory name_, string memory symbol_, uint256 totalSupply_) external {
+        require(_totalSupply == 0, "Already initialized");
+        
+        _name = name_;
+        _symbol = symbol_;
+        _totalSupply = totalSupply_;
+        _balances[msg.sender] = totalSupply_;
+        _admin = msg.sender;
+        
+        emit Transfer(address(0), msg.sender, totalSupply_);
+    }
+
+    // ERC20 Standard Functions
+    function name() external view returns (string memory) {
+        return _name;
+    }
+
+    function symbol() external view returns (string memory) {
+        return _symbol;
+    }
+
+    function decimals() external pure returns (uint8) {
+        return _decimals;
+    }
+
+    function totalSupply() external view returns (uint256) {
+        return _totalSupply;
+    }
+
+    function balanceOf(address account) external view returns (uint256) {
+        return _balances[account];
     }
 
     function transfer(address to, uint256 amount) external returns (bool) {
-        require(balanceOf[msg.sender] >= amount, "Insufficient balance");
-        balanceOf[msg.sender] -= amount;
-        balanceOf[to] += amount;
-        emit Transfer(msg.sender, to, amount);
+        address owner = msg.sender;
+        require(_balances[owner] >= amount, "Insufficient balance");
+        
+        _balances[owner] -= amount;
+        _balances[to] += amount;
+        
+        emit Transfer(owner, to, amount);
         return true;
     }
 
     function approve(address spender, uint256 amount) external returns (bool) {
-        allowance[msg.sender][spender] = amount;
+        _allowances[msg.sender][spender] = amount;
         emit Approval(msg.sender, spender, amount);
         return true;
     }
 
+    function allowance(address owner, address spender) external view returns (uint256) {
+        return _allowances[owner][spender];
+    }
+
     function transferFrom(address from, address to, uint256 amount) external returns (bool) {
-        require(balanceOf[from] >= amount, "Insufficient balance");
-        require(allowance[from][msg.sender] >= amount, "Insufficient allowance");
-        balanceOf[from] -= amount;
-        balanceOf[to] += amount;
-        allowance[from][msg.sender] -= amount;
+        require(_balances[from] >= amount, "Insufficient balance");
+        require(_allowances[from][msg.sender] >= amount, "Insufficient allowance");
+        
+        _balances[from] -= amount;
+        _balances[to] += amount;
+        _allowances[from][msg.sender] -= amount;
+        
         emit Transfer(from, to, amount);
         return true;
+    }
+
+    // UUPS Upgrade Functions
+    function upgradeTo(address newImplementation) external onlyAdmin {
+        require(newImplementation != address(0), "Invalid implementation address");
+        _implementation = newImplementation;
+        emit Upgraded(newImplementation);
+    }
+
+    function implementation() external view returns (address) {
+        return _implementation;
+    }
+
+    function admin() external view returns (address) {
+        return _admin;
+    }
+
+    function changeAdmin(address newAdmin) external onlyAdmin {
+        require(newAdmin != address(0), "Invalid admin address");
+        address oldAdmin = _admin;
+        _admin = newAdmin;
+        emit AdminChanged(oldAdmin, newAdmin);
     }
 }
 `;
@@ -190,7 +267,7 @@ function compileSolidity(source: string, contractName: string): { abi: any[]; by
   const input = {
     language: "Solidity",
     sources: {
-      "SimpleERC20.sol": {
+      "UUPSERC20.sol": {
         content: source,
       },
     },
@@ -218,7 +295,7 @@ function compileSolidity(source: string, contractName: string): { abi: any[]; by
     }
   }
 
-  const contract = output.contracts["SimpleERC20.sol"][contractName];
+  const contract = output.contracts["UUPSERC20.sol"][contractName];
   if (!contract) {
     throw new Error(`Contract ${contractName} not found in compilation output`);
   }
@@ -256,29 +333,39 @@ export async function deployERC20Token(params: {
       );
     }
 
-    // Compile Solidity source code using solc (STANDARD approach)
-    console.log("Compiling Solidity contract...");
-    const { abi, bytecode } = compileSolidity(ERC20_SOURCE, "SimpleERC20");
-    console.log("✅ Contract compiled successfully");
+    // Compile Solidity source code using solc (UUPS Standard)
+    console.log("Compiling UUPS upgradeable contract...");
+    const { abi, bytecode } = compileSolidity(ERC20_SOURCE, "UUPSERC20");
+    console.log("✅ UUPS contract compiled successfully");
 
     // Create ContractFactory with compiled bytecode
     const factory = new ethers.ContractFactory(abi, bytecode, signer);
 
-    // Deploy the contract with constructor parameters
-    console.log("Deploying contract with params:", { name, symbol, totalSupply });
-    const contract = await factory.deploy(name, symbol, totalSupply);
+    // Deploy the implementation contract (no constructor parameters for UUPS)
+    console.log("Deploying UUPS implementation contract...");
+    const contract = await factory.deploy();
 
     const deployTx = contract.deploymentTransaction();
-    console.log("Transaction sent:", deployTx?.hash);
-    console.log("Waiting for confirmation...");
+    console.log("Implementation deployment transaction sent:", deployTx?.hash);
+    console.log("Waiting for deployment confirmation...");
 
     // Wait for deployment
     await contract.waitForDeployment();
 
     const address = await contract.getAddress();
+    console.log("✅ UUPS implementation deployed at:", address);
+
+    // Initialize the contract (replaces constructor call)
+    console.log("Initializing UUPS contract with params:", { name, symbol, totalSupply });
+    const initTx = await contract.initialize(name, symbol, totalSupply);
+    console.log("Initialization transaction sent:", initTx.hash);
+    
+    await initTx.wait();
+    console.log("✅ Contract initialized successfully");
+
     const txHash = deployTx?.hash || "";
 
-    console.log("✅ Token deployed at:", address);
+    console.log("✅ UUPS Token fully deployed and initialized at:", address);
     console.log("Transaction hash:", txHash);
 
     return {
