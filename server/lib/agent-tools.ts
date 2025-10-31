@@ -421,9 +421,10 @@ toolRegistry.register({
     const qrCodeDataUrl = await generateQRCode(targetUrl);
     const expiresAt = createExpirationDate(5); // 5 hours
 
-    // Get DAO info for required signatures
     const dao = await storage.getDao(daoId);
     const requiredSignatures = dao?.safeThreshold || 2;
+    const tokenSymbol = token === "0x0" ? "ETH" : (dao?.tokenSymbol || "TOKEN");
+    const displayAmount = ethers.formatUnits(amount, token === "0x0" ? 18 : 18);
 
     // Create signature request in storage
     await storage.createSignatureRequest({
@@ -431,7 +432,7 @@ toolRegistry.register({
       daoId,
       signatureType: "multisig",
       title: "Transfer Proposal",
-      description: `Transfer ${ethers.formatEther(amount)} ETH to ${to}`,
+      description: `Transfer ${displayAmount} ${tokenSymbol} to ${to}`,
       targetUrl,
       qrCodeDataUrl,
       relatedId: transaction.id, // Link to multisig transaction
@@ -456,11 +457,6 @@ toolRegistry.register({
         description: `Transaction ID: ${transaction.id}\nSign at: ${targetUrl}`,
       },
     });
-
-    // Get DAO to determine token symbol
-    const dao = await storage.getDao(daoId);
-    const tokenSymbol = token === "0x0" ? "ETH" : (dao?.tokenSymbol || "TOKEN");
-    const displayAmount = ethers.formatUnits(amount, token === "0x0" ? 18 : (dao?.tokenDecimals || 18));
 
     return {
       transactionId: transaction.id,
