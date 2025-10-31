@@ -9,6 +9,7 @@ import {
   getBalance,
   getTokenBalance,
   getSigner,
+  getProvider // Import getProvider
 } from "./blockchain";
 import {
   generateSlug,
@@ -375,38 +376,44 @@ toolRegistry.register({
   handler: async (params: { daoId: string; to: string; amount: string; token: string; description?: string }) => {
     const { daoId, to, amount, token, description } = params;
 
-    // Encode transaction data for ERC20 transfer
-    let txTo = to;
-    let txValue = "0";
-    let txData: string | undefined = undefined;
-    
-    if (token === "0x0") {
-      // ETH transfer
-      txValue = amount;
-    } else {
-      // ERC20 transfer: encode transfer(address,uint256) function call
-      const iface = new ethers.Interface([
-        "function transfer(address to, uint256 amount) returns (bool)"
+    // Create multisig transaction
+    const tokenDecimals = 18; // Standard ERC20 decimals
+
+    // For token transfers, encode the transfer function call
+    let txData = "0x";
+    let txValue = params.amount;
+    let txTo = params.to;
+
+    if (token) {
+      // ERC20 transfer: call token.transfer(recipient, amount)
+      const tokenContract = new ethers.Contract(
+        token,
+        ["function transfer(address to, uint256 amount) returns (bool)"],
+        await getProvider()
+      );
+
+      // Encode the transfer call
+      txData = tokenContract.interface.encodeFunctionData("transfer", [
+        params.to,
+        params.amount
       ]);
-      txData = iface.encodeFunctionData("transfer", [to, amount]);
-      txTo = token; // Target is the token contract, not the recipient
+
+      txTo = token; // Transaction goes to token contract
+      txValue = "0"; // No ETH value for token transfers
     }
 
-    // Create multisig transaction
-    const tx = await storage.createMultisigTransaction({
-      daoId,
+    const transaction = await storage.createMultisigTransaction({
+      daoId: params.daoId,
       to: txTo,
       value: txValue,
       data: txData,
-      description: description || "Token transfer",
-      status: "pending",
-      signatures: [],
-      requiredSignatures: 2,
-      expiresAt: new Date(Date.now() + 5 * 60 * 60 * 1000), // 5 hours
-      safeTxHash: undefined,
-      executedAt: undefined,
-      metadata: token !== "0x0" ? { tokenAddress: token, recipientAddress: to } : undefined,
+      description: params.description,
+      metadata: token ? {
+        tokenAddress: token,
+        recipientAddress: params.to,
+      } : undefined,
     });
+
 
     // Generate signature request with link and QR code
     const slug = generateSlug();
@@ -427,7 +434,7 @@ toolRegistry.register({
       description: `Transfer ${ethers.formatEther(amount)} ETH to ${to}`,
       targetUrl,
       qrCodeDataUrl,
-      relatedId: tx.id, // Link to multisig transaction
+      relatedId: transaction.id, // Link to multisig transaction
       requiredSigner: null, // Multiple signers
       requiredSignatures,
       currentSignatures: 0,
@@ -436,7 +443,7 @@ toolRegistry.register({
     });
 
     agentEvents.emit("transaction_created", {
-      transactionId: tx.id,
+      transactionId: transaction.id,
       daoId,
     });
 
@@ -446,17 +453,17 @@ toolRegistry.register({
       event: {
         type: "transaction_created",
         title: "Transfer Proposal Created",
-        description: `Transaction ID: ${tx.id}\nSign at: ${targetUrl}`,
+        description: `Transaction ID: ${transaction.id}\nSign at: ${targetUrl}`,
       },
     });
 
     // Get DAO to determine token symbol
     const dao = await storage.getDao(daoId);
     const tokenSymbol = token === "0x0" ? "ETH" : (dao?.tokenSymbol || "TOKEN");
-    const displayAmount = ethers.formatUnits(amount, 18);
+    const displayAmount = ethers.formatUnits(amount, token === "0x0" ? 18 : (dao?.tokenDecimals || 18));
 
     return {
-      transactionId: tx.id,
+      transactionId: transaction.id,
       to,
       amount,
       token,
@@ -464,7 +471,7 @@ toolRegistry.register({
       signatureLink: targetUrl,
       qrCode: qrCodeDataUrl,
       requiredSignatures,
-      message: `✅ Transfer proposal created successfully!\n\n📝 Transaction ID: ${tx.id}\n💰 Amount: ${displayAmount} ${tokenSymbol}\n📮 To: ${to}\n⏱️ Expires in: 5 hours\n🔐 Required signatures: ${requiredSignatures}\n\n🔗 Signature Link:\n${targetUrl}\n\nShare this link with other Safe owners to collect signatures. Once ${requiredSignatures} signatures are collected, I will automatically sign and execute the transaction.`,
+      message: `✅ Transfer proposal created successfully!\n\n📝 Transaction ID: ${transaction.id}\n💰 Amount: ${displayAmount} ${tokenSymbol}\n📮 To: ${to}\n⏱️ Expires in: 5 hours\n🔐 Required signatures: ${requiredSignatures}\n\n🔗 Signature Link:\n${targetUrl}\n\nShare this link with other Safe owners to collect signatures. Once ${requiredSignatures} signatures are collected, I will automatically sign and execute the transaction.`,
     };
   },
 });
@@ -618,10 +625,10 @@ toolRegistry.register({
     },
     category: "utility",
   },
-  handler: async (params: { 
-    daoId: string; 
-    title: string; 
-    description: string; 
+  handler: async (params: {
+    daoId: string;
+    title: string;
+    description: string;
     requiredSigner?: string;
     expiresInHours?: number;
   }) => {
