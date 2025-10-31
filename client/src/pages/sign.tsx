@@ -315,7 +315,7 @@ export default function Sign() {
                 {(() => {
                   const isEthTransfer = BigInt(transaction.value || "0") > BigInt(0);
                   const metadata = transaction.metadata as any;
-                  
+
                   // Get token info - check metadata first, then check if it's the DAO token
                   let tokenSymbol = "ETH";
                   if (!isEthTransfer) {
@@ -328,16 +328,22 @@ export default function Sign() {
                       tokenSymbol = dao?.tokenSymbol || "TOKEN";
                     }
                   }
-                  
+
                   const recipientAddress = metadata?.recipientAddress || transaction.to;
 
                   let displayAmount = "0";
-                  if (isEthTransfer) {
-                    displayAmount = formatAmount(transaction.value);
-                  } else if (transaction.data && transaction.data.length >= 138) {
-                    // Decode amount from transfer(address,uint256) data
-                    const amountHex = "0x" + transaction.data.slice(74, 138);
-                    displayAmount = formatAmount(BigInt(amountHex).toString());
+                  try {
+                    if (isEthTransfer) {
+                      displayAmount = formatAmount(transaction.value);
+                    } else if (transaction.data && transaction.data.length >= 138) {
+                      // Decode amount from transfer(address,uint256) data
+                      // Data format: 0xa9059cbb (4 bytes = 8 hex chars) + address (32 bytes = 64 hex chars) + amount (32 bytes = 64 hex chars)
+                      const amountHex = "0x" + transaction.data.slice(74);
+                      displayAmount = formatAmount(amountHex);
+                    }
+                  } catch (error) {
+                    console.error("Failed to parse amount:", error);
+                    displayAmount = "0.0000";
                   }
 
                   return (
