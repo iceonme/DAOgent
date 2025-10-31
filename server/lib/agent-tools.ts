@@ -16,6 +16,7 @@ import {
   generateQRCode,
   createExpirationDate,
 } from "./signature-utils";
+import QRCode from "qrcode"; // Import QRCode
 
 // Tool: Create Agent Wallet
 toolRegistry.register({

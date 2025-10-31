@@ -7,6 +7,8 @@ import { agentEvents } from "./lib/agent-events";
 import { toolRegistry } from "./lib/tool-registry";
 import { anpProtocol } from "./lib/anp-protocol";
 import { insertSignatureRequestSchema } from "@shared/schema";
+import { ethers } from "ethers"; // Make sure ethers is imported
+import { BLOCKCHAIN_CONFIG } from "./config"; // Assuming BLOCKCHAIN_CONFIG is available
 
 // Import agent tools to register them
 import "./lib/agent-tools";
