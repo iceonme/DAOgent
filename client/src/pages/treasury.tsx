@@ -331,13 +331,22 @@ export default function Treasury() {
                   <Card key={tx.id}>
                     <CardHeader>
                       <div className="flex items-center justify-between">
-                        <div>
-                          <CardTitle className="text-base">
-                            {tx.description || "多签交易"}
-                          </CardTitle>
-                          <CardDescription className="mt-1">
-                            转账 {displayAmount} {tokenSymbol} 至 {recipientAddress.slice(0, 8)}...
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <CardTitle className="text-base">
+                              {tx.description || "多签交易"}
+                            </CardTitle>
+                            <Badge variant="outline" className="text-xs bg-blue-500/10 text-blue-600 border-blue-500/20">
+                              Safe 多签
+                            </Badge>
+                          </div>
+                          <CardDescription>
+                            从 Safe 钱包转账 {displayAmount} {tokenSymbol} 至 {recipientAddress.slice(0, 8)}...
                           </CardDescription>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <span>Safe:</span>
+                            <span className="font-mono">{dao.safeAddress?.slice(0, 8)}...{dao.safeAddress?.slice(-6)}</span>
+                          </div>
                         </div>
                         <Badge variant={tx.status === "pending" ? "secondary" : "default"}>
                           {tx.status === "pending" ? "待签名" : tx.status === "executed" ? "已执行" : tx.status}

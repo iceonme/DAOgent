@@ -284,11 +284,21 @@ export default function Sign() {
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <div>
+              <div className="space-y-2">
                 <CardTitle className="flex items-center gap-2">
                   <FileText className="h-5 w-5" />
                   {signatureRequest.title}
                 </CardTitle>
+                {!isAdminType && dao?.safeAddress && (
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs bg-blue-500/10 text-blue-600 border-blue-500/20">
+                      🔒 Safe 多签钱包交易
+                    </Badge>
+                    <span className="text-xs text-muted-foreground font-mono">
+                      {dao.safeAddress.slice(0, 8)}...{dao.safeAddress.slice(-6)}
+                    </span>
+                  </div>
+                )}
                 <CardDescription className="mt-1">
                   {signatureRequest.description}
                 </CardDescription>
