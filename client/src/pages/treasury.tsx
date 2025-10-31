@@ -35,7 +35,7 @@ export default function Treasury() {
       if (!dao?.safeAddress || !daoId) return null;
       const result: any = await apiRequest("POST", "/api/tools/execute", {
         toolName: "get_treasury_balance",
-        params: { 
+        params: {
           safeAddress: dao.safeAddress,
           daoId: daoId,
         },
@@ -297,6 +297,23 @@ export default function Treasury() {
                   };
                 }) || [];
 
+                // Determine if this is ETH or token transfer
+                const isEthTransfer = BigInt(tx.value || "0") > BigInt(0);
+                const metadata = tx.metadata as any;
+                const tokenSymbol = isEthTransfer ? "ETH" : (dao?.tokenSymbol || "TOKEN");
+                const recipientAddress = metadata?.recipientAddress || tx.to;
+
+                // Extract amount from data if it's a token transfer
+                let displayAmount = "0";
+                if (isEthTransfer) {
+                  displayAmount = formatTokenAmount(tx.value || "0", 18);
+                } else if (tx.data && tx.data.length >= 138) {
+                  // Decode amount from transfer(address,uint256) data
+                  // Data format: 0xa9059cbb (4 bytes) + address (32 bytes) + amount (32 bytes)
+                  const amountHex = "0x" + tx.data.slice(74, 138);
+                  displayAmount = formatTokenAmount(BigInt(amountHex).toString(), 18);
+                }
+
                 return (
                   <Card key={tx.id}>
                     <CardHeader>
@@ -306,7 +323,7 @@ export default function Treasury() {
                             {tx.description || "多签交易"}
                           </CardTitle>
                           <CardDescription className="mt-1">
-                            转账 {formatTokenAmount(tx.value || "0", 18)} ETH 至 {tx.to.slice(0, 8)}...
+                            转账 {displayAmount} {tokenSymbol} 至 {recipientAddress.slice(0, 8)}...
                           </CardDescription>
                         </div>
                         <Badge variant={tx.status === "pending" ? "secondary" : "default"}>

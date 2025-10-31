@@ -301,35 +301,56 @@ export default function Sign() {
           <CardContent className="space-y-4">
             {!isAdminType && transaction && (
               <>
-                {/* To Address */}
-                <div>
-                  <p className="text-xs text-muted-foreground mb-1">接收地址</p>
-                  <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
-                    <span className="font-mono text-sm flex-1 truncate" data-testid="text-to-address">
-                      {transaction.to}
-                    </span>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7 flex-shrink-0"
-                      asChild
-                    >
-                      <a href={getBasescanLink(transaction.to)} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </Button>
-                  </div>
-                </div>
+                {/* Determine if ETH or token transfer */}
+                {(() => {
+                  const isEthTransfer = BigInt(transaction.value || "0") > BigInt(0);
+                  const metadata = transaction.metadata as any;
+                  const tokenSymbol = isEthTransfer ? "ETH" : (dao?.tokenSymbol || "TOKEN");
+                  const recipientAddress = metadata?.recipientAddress || transaction.to;
 
-                {/* Amount */}
-                <div>
-                  <p className="text-xs text-muted-foreground mb-1">转账金额</p>
-                  <div className="p-3 bg-muted rounded-md">
-                    <span className="text-2xl font-bold" data-testid="text-amount">
-                      {formatAmount(transaction.value)} ETH
-                    </span>
-                  </div>
-                </div>
+                  let displayAmount = "0";
+                  if (isEthTransfer) {
+                    displayAmount = formatAmount(transaction.value);
+                  } else if (transaction.data && transaction.data.length >= 138) {
+                    // Decode amount from transfer(address,uint256) data
+                    const amountHex = "0x" + transaction.data.slice(74, 138);
+                    displayAmount = formatAmount(BigInt(amountHex).toString());
+                  }
+
+                  return (
+                    <>
+                      {/* To Address */}
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">接收地址</p>
+                        <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
+                          <span className="font-mono text-sm flex-1 truncate" data-testid="text-to-address">
+                            {recipientAddress}
+                          </span>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 flex-shrink-0"
+                            asChild
+                          >
+                            <a href={getBasescanLink(recipientAddress)} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Amount */}
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">转账金额</p>
+                        <div className="p-3 bg-muted rounded-md">
+                          <span className="text-2xl font-bold" data-testid="text-amount">
+                            {displayAmount} {tokenSymbol}
+                          </span>
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
               </>
             )}
 

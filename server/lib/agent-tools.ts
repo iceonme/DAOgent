@@ -375,12 +375,29 @@ toolRegistry.register({
   handler: async (params: { daoId: string; to: string; amount: string; token: string; description?: string }) => {
     const { daoId, to, amount, token, description } = params;
 
+    // Encode transaction data for ERC20 transfer
+    let txTo = to;
+    let txValue = "0";
+    let txData: string | undefined = undefined;
+    
+    if (token === "0x0") {
+      // ETH transfer
+      txValue = amount;
+    } else {
+      // ERC20 transfer: encode transfer(address,uint256) function call
+      const iface = new ethers.Interface([
+        "function transfer(address to, uint256 amount) returns (bool)"
+      ]);
+      txData = iface.encodeFunctionData("transfer", [to, amount]);
+      txTo = token; // Target is the token contract, not the recipient
+    }
+
     // Create multisig transaction
     const tx = await storage.createMultisigTransaction({
       daoId,
-      to,
-      value: token === "0x0" ? amount : "0",
-      data: token !== "0x0" ? "0x" : undefined, // In production, encode ERC20 transfer
+      to: txTo,
+      value: txValue,
+      data: txData,
       description: description || "Token transfer",
       status: "pending",
       signatures: [],
@@ -388,6 +405,7 @@ toolRegistry.register({
       expiresAt: new Date(Date.now() + 5 * 60 * 60 * 1000), // 5 hours
       safeTxHash: undefined,
       executedAt: undefined,
+      metadata: token !== "0x0" ? { tokenAddress: token, recipientAddress: to } : undefined,
     });
 
     // Generate signature request with link and QR code
@@ -432,6 +450,11 @@ toolRegistry.register({
       },
     });
 
+    // Get DAO to determine token symbol
+    const dao = await storage.getDao(daoId);
+    const tokenSymbol = token === "0x0" ? "ETH" : (dao?.tokenSymbol || "TOKEN");
+    const displayAmount = ethers.formatUnits(amount, 18);
+
     return {
       transactionId: tx.id,
       to,
@@ -441,7 +464,7 @@ toolRegistry.register({
       signatureLink: targetUrl,
       qrCode: qrCodeDataUrl,
       requiredSignatures,
-      message: `✅ Transfer proposal created successfully!\n\n📝 Transaction ID: ${tx.id}\n💰 Amount: ${ethers.formatEther(amount)} ETH\n📮 To: ${to}\n⏱️ Expires in: 5 hours\n🔐 Required signatures: ${requiredSignatures}\n\n🔗 Signature Link:\n${targetUrl}\n\nShare this link with other Safe owners to collect signatures. Once ${requiredSignatures} signatures are collected, I will automatically sign and execute the transaction.`,
+      message: `✅ Transfer proposal created successfully!\n\n📝 Transaction ID: ${tx.id}\n💰 Amount: ${displayAmount} ${tokenSymbol}\n📮 To: ${to}\n⏱️ Expires in: 5 hours\n🔐 Required signatures: ${requiredSignatures}\n\n🔗 Signature Link:\n${targetUrl}\n\nShare this link with other Safe owners to collect signatures. Once ${requiredSignatures} signatures are collected, I will automatically sign and execute the transaction.`,
     };
   },
 });
