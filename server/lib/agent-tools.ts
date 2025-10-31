@@ -491,7 +491,7 @@ toolRegistry.register({
 toolRegistry.register({
   definition: {
     name: "get_treasury_balance",
-    description: "Query the Safe treasury to get current asset balances",
+    description: "Query the Safe treasury to get current asset balances from blockchain",
     parameters: {
       type: "object",
       properties: {
@@ -499,24 +499,62 @@ toolRegistry.register({
           type: "string",
           description: "Safe multisig address",
         },
+        daoId: {
+          type: "string",
+          description: "DAO ID to get token info",
+        },
       },
       required: ["safeAddress"],
     },
     category: "query",
   },
-  handler: async (params: { safeAddress: string }) => {
-    // In production, this would query the Safe API or blockchain
-    const mockAssets = [
+  handler: async (params: { safeAddress: string; daoId?: string }) => {
+    const { safeAddress, daoId } = params;
+    
+    // Get ETH balance from blockchain
+    const ethBalance = await getBalance(safeAddress);
+    const ethBalanceWei = ethers.parseEther(ethBalance).toString();
+    
+    const assets = [
       {
         address: "0x0",
         symbol: "ETH",
         name: "Ethereum",
-        balance: "125500000000000000000", // 125.5 ETH
+        balance: ethBalanceWei,
         decimals: 18,
-        valueUSD: 245678.50,
+        valueUSD: 0, // Price oracle not implemented
       },
-      {
-        address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+    ];
+
+    // If DAO has a deployed token, get its balance too
+    if (daoId) {
+      const dao = await storage.getDao(daoId);
+      if (dao?.tokenAddress) {
+        const tokenBalance = await getTokenBalance(dao.tokenAddress, safeAddress);
+        const tokenBalanceWei = ethers.parseUnits(tokenBalance, 18).toString();
+        
+        assets.push({
+          address: dao.tokenAddress,
+          symbol: dao.tokenSymbol || "TOKEN",
+          name: dao.tokenName || "DAO Token",
+          balance: tokenBalanceWei,
+          decimals: 18,
+          valueUSD: 0,
+        });
+      }
+    }
+
+    const totalValueUSD = assets.reduce((sum, asset) => sum + (asset.valueUSD || 0), 0);
+
+    return {
+      safeAddress,
+      totalValueUSD,
+      assets,
+    };
+  },
+});
+
+// Removed mock assets (old code)a2e9Eb0cE3606eB48",
         symbol: "USDC",
         name: "USD Coin",
         balance: "50000000000", // 50,000 USDC

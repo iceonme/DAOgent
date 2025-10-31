@@ -30,16 +30,19 @@ export default function Treasury() {
 
   // Fetch treasury assets
   const { data: treasuryData } = useQuery<any>({
-    queryKey: ["/api/treasury/balance", dao?.safeAddress],
+    queryKey: ["/api/treasury/balance", dao?.safeAddress, daoId],
     queryFn: async () => {
-      if (!dao?.safeAddress) return null;
+      if (!dao?.safeAddress || !daoId) return null;
       const result: any = await apiRequest("POST", "/api/tools/execute", {
         toolName: "get_treasury_balance",
-        params: { safeAddress: dao.safeAddress },
+        params: { 
+          safeAddress: dao.safeAddress,
+          daoId: daoId,
+        },
       });
       return result.result;
     },
-    enabled: !!dao?.safeAddress,
+    enabled: !!dao?.safeAddress && !!daoId,
   });
 
   const safeAddress = dao?.safeAddress || "";
