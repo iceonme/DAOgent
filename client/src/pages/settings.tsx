@@ -5,12 +5,16 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Bot, Copy } from "lucide-react";
+import { Bot, Copy, Wallet } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { ethers } from "ethers";
+import { useState, useEffect } from "react";
 
 export default function Settings() {
   const { toast } = useToast();
   const daoId = localStorage.getItem("daoId");
+  const [agentBalance, setAgentBalance] = useState<string>("");
+  const [isLoadingBalance, setIsLoadingBalance] = useState<boolean>(false);
 
   // Fetch DAO data
   const { data: dao, isLoading } = useQuery({
@@ -20,6 +24,31 @@ export default function Settings() {
 
   const agentWallet = dao?.agentWalletAddress || "";
   const agentDID = `did:wba:${window.location.host}:agent`;
+
+  // Fetch agent wallet balance
+  useEffect(() => {
+    const fetchAgentBalance = async () => {
+      if (!agentWallet || !window.ethereum) return;
+      
+      setIsLoadingBalance(true);
+      try {
+        const provider = new ethers.BrowserProvider(window.ethereum);
+        const balance = await provider.getBalance(agentWallet);
+        setAgentBalance(ethers.formatEther(balance));
+      } catch (error) {
+        console.error("Failed to fetch agent balance:", error);
+        setAgentBalance("0.0");
+      } finally {
+        setIsLoadingBalance(false);
+      }
+    };
+
+    fetchAgentBalance();
+    
+    // Refresh balance every 10 seconds
+    const interval = setInterval(fetchAgentBalance, 10000);
+    return () => clearInterval(interval);
+  }, [agentWallet]);
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -123,6 +152,29 @@ export default function Settings() {
                       <Copy className="h-4 w-4" />
                     </Button>
                   </div>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Agent Wallet Balance</Label>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <div className="flex-1 flex items-center gap-2 px-3 py-2 rounded-md border bg-muted">
+                      <Wallet className="h-4 w-4 text-muted-foreground" />
+                      {isLoadingBalance ? (
+                        <span className="text-sm text-muted-foreground">加载中...</span>
+                      ) : (
+                        <>
+                          <span className="font-mono text-sm font-medium" data-testid="text-agent-balance">
+                            {parseFloat(agentBalance).toFixed(6)} ETH
+                          </span>
+                          <Badge variant="secondary" className="ml-auto">
+                            Base Sepolia
+                          </Badge>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1.5">
+                    用于支付交易Gas费和智能合约部署
+                  </p>
                 </div>
                 <div>
                   <Label className="text-xs text-muted-foreground">DID (Decentralized ID)</Label>
