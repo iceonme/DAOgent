@@ -602,7 +602,9 @@ export default function Dashboard() {
         return;
       }
 
-      const message = "请为用户部署DAO代币";AO治理代币，代币名称为'Dtoast({
+      const message = "请为用户部署DAO代币";
+      
+      toast({
         title: "正在发送请求",
         description: "Agent将引导您完成代币部署..."
       });
