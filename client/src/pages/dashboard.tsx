@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { ethers } from "ethers";
 import type { Dao, AgentEvent, MultisigTransaction } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
 
