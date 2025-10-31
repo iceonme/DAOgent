@@ -1,6 +1,8 @@
 import { Wallet, Users, FileText, TrendingUp, Unplug, CheckCircle2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
+import React from "react";
+import { ethers } from "ethers";
 import { MetricCard } from "@/components/dashboard/metric-card";
 import { SetupWizard } from "@/components/dao/setup-wizard";
 import { EventNotification } from "@/components/events/event-notification";
@@ -696,6 +698,18 @@ export default function Dashboard() {
     timestamp: event.createdAt?.toString() || "",
   }));
 
+  // Celebration effect state
+  const [showCelebration, setShowCelebration] = React.useState(false);
+
+  // Show celebration when DAO is initialized
+  React.useEffect(() => {
+    if (dao?.isInitialized && dao?.setupStep === 4 && !showCelebration) {
+      setShowCelebration(true);
+      const timer = setTimeout(() => setShowCelebration(false), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [dao?.isInitialized, dao?.setupStep]);
+
   if (isDaoLoading) {
     return (
       <div className="space-y-6 p-6">
@@ -706,7 +720,17 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-6 relative">
+      {/* Celebration Effect */}
+      {showCelebration && (
+        <div className="fixed inset-0 pointer-events-none z-50 flex items-center justify-center">
+          <div className="text-9xl animate-bounce">🎉</div>
+          <div className="absolute top-1/4 left-1/4 text-6xl animate-ping">✨</div>
+          <div className="absolute top-1/3 right-1/4 text-6xl animate-ping delay-100">🎊</div>
+          <div className="absolute bottom-1/3 left-1/3 text-6xl animate-ping delay-200">💎</div>
+          <div className="absolute bottom-1/4 right-1/3 text-6xl animate-ping delay-300">🚀</div>
+        </div>
+      )}
       <header className="flex items-center justify-between px-6 py-4 border-b">
         <div className="flex items-center gap-4">
           <h1 className="text-2xl font-semibold mb-1" data-testid="text-page-title">仪表板</h1>
@@ -758,32 +782,55 @@ export default function Dashboard() {
 
       {isInitialized && (
         <>
+          <Card className="border-primary/50 bg-gradient-to-r from-primary/5 to-primary/10">
+            <CardContent className="pt-6">
+              <div className="text-center space-y-2">
+                <h2 className="text-3xl font-bold">🎉 DAO初始化完成！</h2>
+                <p className="text-muted-foreground">
+                  您的DAO已成功部署在Base Sepolia链上，开始您的去中心化治理之旅
+                </p>
+                <div className="flex justify-center gap-8 mt-4 pt-4 border-t">
+                  <div className="text-center">
+                    <p className="text-sm text-muted-foreground">Safe地址</p>
+                    <p className="font-mono text-sm font-medium">{dao?.safeAddress?.slice(0, 10)}...{dao?.safeAddress?.slice(-8)}</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-sm text-muted-foreground">代币</p>
+                    <p className="font-medium">{dao?.tokenName} ({dao?.tokenSymbol})</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-sm text-muted-foreground">总供应量</p>
+                    <p className="font-medium">{dao?.tokenTotalSupply ? ethers.formatUnits(dao.tokenTotalSupply, 18) : "0"}</p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <MetricCard
-              title="Treasury Balance"
-              value="$125,430"
+              title="Safe Multisig"
+              value={dao?.safeAddress?.slice(0, 6) + "..." || "N/A"}
               icon={Wallet}
-              subtitle="Safe Multisig"
-              trend={{ value: 12.5, isPositive: true }}
+              subtitle="Base Sepolia"
             />
             <MetricCard
               title="DAO Members"
               value={dao?.safeOwners?.length?.toString() || "3"}
               icon={Users}
-              subtitle={`${dao?.safeThreshold || 2} signature threshold`}
+              subtitle={`${dao?.safeThreshold || 2}/${dao?.safeOwners?.length || 3} 签名阈值`}
             />
             <MetricCard
               title="Active Proposals"
               value={Array.isArray(pendingTxs) ? pendingTxs.length.toString() : "0"}
               icon={FileText}
-              subtitle={`${Array.isArray(pendingTxs) ? pendingTxs.length : 0} awaiting signatures`}
+              subtitle={`${Array.isArray(pendingTxs) ? pendingTxs.length : 0} 等待签名`}
             />
             <MetricCard
-              title="Token Price"
-              value="$2.45"
+              title="DAO Token"
+              value={dao?.tokenSymbol || "N/A"}
               icon={TrendingUp}
-              subtitle={dao?.tokenSymbol || "DAO Token"}
-              trend={{ value: 8.2, isPositive: true }}
+              subtitle={dao?.tokenName || ""}
             />
           </div>
 

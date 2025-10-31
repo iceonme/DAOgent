@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { agentService } from "./lib/agent-service";
-import { agentEvents } from "./lib/agent-tools";
+import { agentEvents } from "./lib/agent-events";
 import { toolRegistry } from "./lib/tool-registry";
 import { anpProtocol } from "./lib/anp-protocol";
 import { insertSignatureRequestSchema } from "@shared/schema";
@@ -193,7 +193,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create transfer proposal
   app.post("/api/multisig/propose", async (req, res) => {
     try {
-      const { daoId, to, amount, token, description } = req.body;
+      const { daoId, to, amount, token, description, metadata } = req.body;
 
       const tx = await storage.createMultisigTransaction({
         daoId,
@@ -207,6 +207,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expiresAt: new Date(Date.now() + 5 * 60 * 60 * 1000),
         safeTxHash: undefined,
         executedAt: undefined,
+        metadata: metadata || undefined,
       });
 
       await storage.createEvent({
@@ -231,38 +232,94 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Sign transaction
-  app.post("/api/multisig/:txId/sign", async (req, res) => {
+  // Sign transaction (collect signature)
+  app.post("/api/multisig/:id/sign", async (req, res) => {
     try {
-      const { address, signature } = req.body;
-
-      const tx = await storage.addSignature(req.params.txId, {
-        address,
-        signature,
-        signedAt: new Date().toISOString(),
-      });
+      const { signature, signer } = req.body;
+      const tx = await storage.getMultisigTransaction(req.params.id);
 
       if (!tx) {
         return res.status(404).json({ error: "Transaction not found" });
       }
 
-      await storage.createEvent({
-        daoId: tx.daoId,
-        type: "signature_received",
-        title: "New Signature Received",
-        description: `Signer ${address} approved transaction`,
-        severity: "success",
-        isRead: false,
-        data: { transactionId: tx.id },
+      await storage.addSignature(req.params.id, {
+        address: signer,
+        signature,
+        signedAt: new Date().toISOString(),
       });
+
+      const updated = await storage.getMultisigTransaction(req.params.id);
 
       broadcastToDao(tx.daoId, {
         type: 'signature_received',
-        data: { transactionId: tx.id, signer: address },
+        data: { transactionId: req.params.id, signer },
         timestamp: new Date().toISOString(),
       });
 
-      res.json(tx);
+      // Check if enough signatures for token deployment
+      if (updated && updated.metadata?.type === 'token_deployment' &&
+          updated.signatures && updated.signatures.length >= (updated.requiredSignatures || 2)) {
+        // Execute token deployment
+        const dao = await storage.getDao(tx.daoId);
+        if (dao && dao.agentPrivateKey) {
+          try {
+            const { deployERC20Token } = await import("./lib/blockchain");
+            const { tokenAddress, txHash } = await deployERC20Token({
+              name: updated.metadata.tokenName,
+              symbol: updated.metadata.tokenSymbol,
+              totalSupply: updated.metadata.tokenTotalSupply,
+              deployerPrivateKey: dao.agentPrivateKey,
+            });
+
+            // Update DAO with token info
+            await storage.updateDao(tx.daoId, {
+              tokenAddress,
+              tokenName: updated.metadata.tokenName,
+              tokenSymbol: updated.metadata.tokenSymbol,
+              tokenTotalSupply: updated.metadata.tokenTotalSupply,
+              setupStep: 4,
+              processingStep: null,
+              isInitialized: true,
+            });
+
+            // Update transaction status
+            await storage.updateMultisigTransaction(req.params.id, {
+              status: "executed",
+              executedAt: new Date(),
+              safeTxHash: txHash,
+            });
+
+            // Broadcast success with celebration
+            broadcastToDao(tx.daoId, {
+              type: 'token_deployed',
+              data: {
+                tokenAddress,
+                txHash,
+                name: updated.metadata.tokenName,
+                symbol: updated.metadata.tokenSymbol,
+              },
+              timestamp: new Date().toISOString(),
+            });
+
+            await storage.createEvent({
+              daoId: tx.daoId,
+              type: "token_deployed",
+              title: "🎉 DAO代币部署成功！",
+              description: `${updated.metadata.tokenName} (${updated.metadata.tokenSymbol}) 已成功部署\n地址: ${tokenAddress}\n交易: ${txHash}`,
+              severity: "success",
+              isRead: false,
+              data: { tokenAddress, txHash },
+            });
+          } catch (error: any) {
+            console.error("Token deployment failed:", error);
+            await storage.updateMultisigTransaction(req.params.id, {
+              status: "failed",
+            });
+          }
+        }
+      }
+
+      res.json(updated);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

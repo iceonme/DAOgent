@@ -290,6 +290,15 @@ function AppContent() {
         setAgentStatus("online");
         break;
 
+      case "token_deployed":
+        toast({
+          title: "🎉 代币部署成功！",
+          description: `${event.data.name} (${event.data.symbol}) 已成功部署到Safe国库`,
+        });
+        queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
+        queryClient.invalidateQueries({ queryKey: ["/api/events", daoId] });
+        break;
+
       case "system_event":
         queryClient.invalidateQueries({ queryKey: ["/api/events"] });
         break;

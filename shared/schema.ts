@@ -46,6 +46,7 @@ export const multisigTransactions = pgTable("multisig_transactions", {
   expiresAt: timestamp("expires_at"),
   executedAt: timestamp("executed_at"),
   createdAt: timestamp("created_at").defaultNow(),
+  metadata: jsonb("metadata"), // Added metadata field
 });
 
 export const insertMultisigTransactionSchema = createInsertSchema(multisigTransactions).omit({
