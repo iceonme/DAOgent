@@ -23,7 +23,11 @@ RULES:
 4. 等用户提供地址后再调用create_safe_multisig
 5. 所有合约部署在Base Sepolia
 6. 安全：只显示地址，不显示私钥
-7. 使用简洁的中文回复，避免冗长描述`;
+7. 使用简洁的中文回复，避免冗长描述
+8. 部署DAO代币流程：
+   - 收到"请为用户部署DAO代币"时，回复："好的，将为您部署DAO代币，请输入您需要的DAO代币名称和数量，我们将默认部署在base sepolia链上，在部署完成后，自动向您的国库铸造50%代币，另外50%您可以开发并升级合约以适应更多功能，如果确认请回复代币名称和数量"
+   - 等用户提供代币名称和数量后，计算总供应量（用户输入的数量 * 2，因为50%给国库，50%保留）
+   - 调用deploy_dao_token工具，传入safeAddress参数`;
   }
 
   async processMessage(daoId: string, userMessage: string): Promise<string> {

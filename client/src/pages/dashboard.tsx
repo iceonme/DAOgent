@@ -601,27 +601,9 @@ export default function Dashboard() {
         return;
       }
 
-      let userAddress = walletAddress;
-
-      if (!userAddress) {
-        toast({
-          title: "正在连接钱包",
-          description: "请在MetaMask中批准连接请求"
-        });
-
-        const result = await connectWallet();
-        if (!result.success || !result.address) {
-          return; // User cancelled or connection failed
-        }
-
-        userAddress = result.address;
-      }
-
-      const message = "请部署DAO治理代币，代币名称为'DAOgent Token'，符号为'DGT'，总供应量为1000000";
-
-      toast({
+      const message = "请为用户部署DAO代币";AO治理代币，代币名称为'Dtoast({
         title: "正在发送请求",
-        description: "Agent正在为您部署代币..."
+        description: "Agent将引导您完成代币部署..."
       });
 
       window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));

@@ -271,7 +271,7 @@ toolRegistry.register({
 
     console.log(`Token deployed at ${tokenAddress}, now transferring to Safe...`);
 
-    // Transfer all tokens to Safe treasury
+    // Transfer 50% of tokens to Safe treasury, keep 50% for future development
     const signer = await getSigner(dao.agentPrivateKey);
     const tokenContract = new ethers.Contract(
       tokenAddress,
@@ -279,12 +279,15 @@ toolRegistry.register({
       signer
     );
 
-    // Transfer all tokens to Safe
-    const transferTx = await tokenContract.transfer(safeAddress, totalSupply);
+    // Calculate 50% of total supply
+    const halfSupply = BigInt(totalSupply) / BigInt(2);
+
+    // Transfer 50% tokens to Safe
+    const transferTx = await tokenContract.transfer(safeAddress, halfSupply.toString());
     console.log(`Transfer transaction sent: ${transferTx.hash}`);
 
     const transferReceipt = await transferTx.wait();
-    console.log(`✅ All tokens transferred to Safe. Block: ${transferReceipt?.blockNumber}`);
+    console.log(`✅ 50% tokens transferred to Safe. Block: ${transferReceipt?.blockNumber}`);
 
     // Update DAO with token info and mark step as processing
     await storage.updateDao(params.daoId, {
@@ -302,7 +305,7 @@ toolRegistry.register({
       event: {
         type: "workflow_updated",
         title: "DAO Token 已部署",
-        description: `Token ${symbol} 地址: ${tokenAddress}\n部署交易: ${deployTxHash}\n转移交易: ${transferTx.hash}\n所有代币已转入 Safe 金库`,
+        description: `Token ${symbol} 地址: ${tokenAddress}\n部署交易: ${deployTxHash}\n转移交易: ${transferTx.hash}\n50%代币已转入 Safe 金库，50%保留在Agent钱包用于升级`,
       },
     });
 
@@ -314,7 +317,9 @@ toolRegistry.register({
       deployTxHash,
       transferTxHash: transferTx.hash,
       safeAddress,
-      message: `Token ${symbol} deployed at ${tokenAddress} and all ${ethers.formatUnits(totalSupply, 18)} tokens transferred to Safe treasury at ${safeAddress}. Deploy TX: ${deployTxHash}, Transfer TX: ${transferTx.hash}. Safe now owns 100% of token supply.`,
+      treasuryAmount: halfSupply.toString(),
+      agentAmount: halfSupply.toString(),
+      message: `Token ${symbol} deployed at ${tokenAddress}. Total supply: ${ethers.formatUnits(totalSupply, 18)} tokens. 50% (${ethers.formatUnits(halfSupply.toString(), 18)} tokens) transferred to Safe treasury at ${safeAddress}, 50% kept in Agent wallet for future development. Deploy TX: ${deployTxHash}, Transfer TX: ${transferTx.hash}.`,
     };
   },
 });
