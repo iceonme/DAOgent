@@ -1,8 +1,14 @@
 import { ethers } from "ethers";
 import { toolRegistry } from "./tool-registry";
 import { storage } from "../storage";
-import { EventEmitter } from "events";
-import { deploySafeMultisig, deployERC20Token, getSigner } from "./blockchain";
+import { agentEvents } from "./agent-events";
+import {
+  createAgentWallet,
+  deploySafeMultisig,
+  deployERC20Token,
+  getBalance,
+  getTokenBalance,
+} from "./blockchain";
 import {
   generateSlug,
   generateSignatureUrl,
@@ -263,7 +269,7 @@ toolRegistry.register({
 
     // Deploy token using Safe wallet (Safe will be initial owner and receive all tokens)
     console.log(`Deploying token ${name} (${symbol}) with total supply: ${totalSupply} to Safe: ${safeAddress}`);
-    
+
     // For deployment, we need Safe to be the initial owner
     // We'll use Safe's createProxyWithNonce to deploy, but for now use Agent to deploy then transfer ownership
     if (!dao.agentPrivateKey) {
@@ -510,11 +516,11 @@ toolRegistry.register({
   },
   handler: async (params: { safeAddress: string; daoId?: string }) => {
     const { safeAddress, daoId } = params;
-    
+
     // Get ETH balance from blockchain
     const ethBalance = await getBalance(safeAddress);
     const ethBalanceWei = ethers.parseEther(ethBalance).toString();
-    
+
     const assets = [
       {
         address: "0x0",
@@ -532,7 +538,7 @@ toolRegistry.register({
       if (dao?.tokenAddress) {
         const tokenBalance = await getTokenBalance(dao.tokenAddress, safeAddress);
         const tokenBalanceWei = ethers.parseUnits(tokenBalance, 18).toString();
-        
+
         assets.push({
           address: dao.tokenAddress,
           symbol: dao.tokenSymbol || "TOKEN",
