@@ -256,69 +256,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         timestamp: new Date().toISOString(),
       });
 
-      // Check if enough signatures for token deployment
-      if (updated && updated.metadata?.type === 'token_deployment' &&
-          updated.signatures && updated.signatures.length >= (updated.requiredSignatures || 2)) {
-        // Execute token deployment
-        const dao = await storage.getDao(tx.daoId);
-        if (dao && dao.agentPrivateKey) {
-          try {
-            const { deployERC20Token } = await import("./lib/blockchain");
-            const { tokenAddress, txHash } = await deployERC20Token({
-              name: updated.metadata.tokenName,
-              symbol: updated.metadata.tokenSymbol,
-              totalSupply: updated.metadata.tokenTotalSupply,
-              deployerPrivateKey: dao.agentPrivateKey,
-            });
-
-            // Update DAO with token info
-            await storage.updateDao(tx.daoId, {
-              tokenAddress,
-              tokenName: updated.metadata.tokenName,
-              tokenSymbol: updated.metadata.tokenSymbol,
-              tokenTotalSupply: updated.metadata.tokenTotalSupply,
-              setupStep: 4,
-              processingStep: null,
-              isInitialized: true,
-            });
-
-            // Update transaction status
-            await storage.updateMultisigTransaction(req.params.id, {
-              status: "executed",
-              executedAt: new Date(),
-              safeTxHash: txHash,
-            });
-
-            // Broadcast success with celebration
-            broadcastToDao(tx.daoId, {
-              type: 'token_deployed',
-              data: {
-                tokenAddress,
-                txHash,
-                name: updated.metadata.tokenName,
-                symbol: updated.metadata.tokenSymbol,
-              },
-              timestamp: new Date().toISOString(),
-            });
-
-            await storage.createEvent({
-              daoId: tx.daoId,
-              type: "token_deployed",
-              title: "🎉 DAO代币部署成功！",
-              description: `${updated.metadata.tokenName} (${updated.metadata.tokenSymbol}) 已成功部署\n地址: ${tokenAddress}\n交易: ${txHash}`,
-              severity: "success",
-              isRead: false,
-              data: { tokenAddress, txHash },
-            });
-          } catch (error: any) {
-            console.error("Token deployment failed:", error);
-            await storage.updateMultisigTransaction(req.params.id, {
-              status: "failed",
-            });
-          }
-        }
-      }
-
       res.json(updated);
     } catch (error: any) {
       res.status(500).json({ error: error.message });

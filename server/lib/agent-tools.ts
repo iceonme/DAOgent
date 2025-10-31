@@ -223,11 +223,11 @@ toolRegistry.register({
   },
 });
 
-// Tool: Deploy DAO Token (creates multisig proposal)
+// Tool: Deploy DAO Token (deployed by Agent wallet, 50% transferred to Safe)
 toolRegistry.register({
   definition: {
     name: "deploy_dao_token",
-    description: "Create a multisig proposal to deploy DAO token via Safe treasury",
+    description: "Deploy DAO token using Agent wallet, then transfer 50% to Safe treasury. Owner is Agent wallet, 50% kept for future development.",
     parameters: {
       type: "object",
       properties: {
@@ -253,56 +253,50 @@ toolRegistry.register({
 
     // Get DAO info
     const dao = await storage.getDao(params.daoId);
-    if (!dao || !dao.safeAddress) {
-      throw new Error("Safe multisig not found. Please create Safe wallet first.");
+    if (!dao || !dao.safeAddress || !dao.agentPrivateKey) {
+      throw new Error("Safe multisig or Agent wallet not found. Please complete previous steps first.");
     }
 
-    // Create multisig transaction for token deployment
-    const tx = await storage.createMultisigTransaction({
-      daoId: params.daoId,
-      to: "0x0000000000000000000000000000000000000000", // Contract deployment
-      value: "0",
-      data: undefined, // Will be filled with deployment bytecode
-      description: `Deploy ${name} (${symbol}) token with ${ethers.formatUnits(totalSupply, 18)} total supply`,
-      status: "pending",
-      signatures: [],
-      requiredSignatures: dao.safeThreshold || 2,
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
-      safeTxHash: undefined,
-      executedAt: undefined,
-      metadata: {
-        type: "token_deployment",
-        tokenName: name,
-        tokenSymbol: symbol,
-        tokenTotalSupply: totalSupply,
-      },
+    const safeAddress = dao.safeAddress;
+
+    // Deploy token using Agent wallet
+    console.log(`Deploying token ${name} (${symbol}) with total supply: ${totalSupply}`);
+    const { tokenAddress, txHash: deployTxHash } = await deployERC20Token({
+      name,
+      symbol,
+      totalSupply,
+      deployerPrivateKey: dao.agentPrivateKey,
     });
 
-    // Generate signature request with link and QR code
-    const slug = generateSlug();
-    const targetUrl = generateSignatureUrl(slug);
-    const qrCodeDataUrl = await generateQRCode(targetUrl);
-    const expiresAt = createExpirationDate(24); // 24 hours
+    console.log(`Token deployed at ${tokenAddress}, now transferring 50% to Safe...`);
 
-    // Create signature request in storage
-    await storage.createSignatureRequest({
-      slug,
-      daoId: params.daoId,
-      signatureType: "multisig",
-      title: "Deploy DAO Token",
-      description: `Deploy ${name} (${symbol}) token with ${ethers.formatUnits(totalSupply, 18)} total supply via Safe multisig`,
-      targetUrl,
-      qrCodeDataUrl,
-      relatedId: tx.id,
-      requiredSigner: null,
-      requiredSignatures: dao.safeThreshold || 2,
-      currentSignatures: 0,
-      status: "pending",
-      expiresAt,
-    });
+    // Transfer 50% of tokens to Safe treasury
+    const signer = await getSigner(dao.agentPrivateKey);
+    const tokenContract = new ethers.Contract(
+      tokenAddress,
+      [
+        "function transfer(address to, uint256 amount) returns (bool)",
+        "function balanceOf(address) view returns (uint256)",
+      ],
+      signer
+    );
 
-    // Mark step as processing
+    // Calculate 50% of total supply
+    const halfSupply = BigInt(totalSupply) / BigInt(2);
+
+    // Transfer 50% tokens to Safe
+    const transferTx = await tokenContract.transfer(safeAddress, halfSupply.toString());
+    console.log(`Transfer transaction sent: ${transferTx.hash}`);
+
+    const transferReceipt = await transferTx.wait();
+    console.log(`✅ 50% tokens transferred to Safe. Block: ${transferReceipt?.blockNumber}`);
+
+    // Update DAO with token info and mark step as processing
     await storage.updateDao(params.daoId, {
+      tokenAddress,
+      tokenName: name,
+      tokenSymbol: symbol,
+      tokenTotalSupply: totalSupply,
       processingStep: 4,
     });
 
@@ -310,20 +304,22 @@ toolRegistry.register({
       daoId: params.daoId,
       event: {
         type: "workflow_updated",
-        title: "代币部署提案已创建",
-        description: `Token: ${name} (${symbol})\n总供应量: ${ethers.formatUnits(totalSupply, 18)}\n等待多签确认...`,
+        title: "DAO Token 已部署",
+        description: `Token ${symbol} 地址: ${tokenAddress}\n部署交易: ${deployTxHash}\n转移交易: ${transferTx.hash}\n50%代币已转入 Safe 金库，50%保留在Agent钱包用于升级`,
       },
     });
 
     return {
-      transactionId: tx.id,
+      tokenAddress,
       name,
       symbol,
       totalSupply,
-      signatureLink: targetUrl,
-      qrCode: qrCodeDataUrl,
-      requiredSignatures: dao.safeThreshold || 2,
-      message: `✅ 代币部署提案已创建！\n\n📝 Token: ${name} (${symbol})\n💎 总供应量: ${ethers.formatUnits(totalSupply, 18)}\n🏦 将部署到Safe国库: ${dao.safeAddress}\n🔐 需要 ${dao.safeThreshold || 2} 个签名确认\n⏱️ 有效期: 24小时\n\n🔗 签名链接:\n${targetUrl}\n\n请分享此链接给Safe所有者签名。收集到足够签名后，我将自动执行部署。`,
+      deployTxHash,
+      transferTxHash: transferTx.hash,
+      safeAddress,
+      treasuryAmount: halfSupply.toString(),
+      agentAmount: halfSupply.toString(),
+      message: `✅ 代币部署成功！\n\n📝 Token: ${name} (${symbol})\n📍 合约地址: ${tokenAddress}\n💎 总供应量: ${ethers.formatUnits(totalSupply, 18)} tokens\n\n💰 分配方案:\n• Safe国库: ${ethers.formatUnits(halfSupply.toString(), 18)} tokens (50%)\n• Agent钱包: ${ethers.formatUnits(halfSupply.toString(), 18)} tokens (50%，用于未来开发)\n\n🔗 部署交易: ${deployTxHash}\n🔗 转账交易: ${transferTx.hash}\n\n✨ 代币已成功部署，ownership归Agent所有，50%已安全转入DAO国库！`,
     };
   },
 });
