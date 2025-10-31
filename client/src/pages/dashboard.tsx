@@ -1,4 +1,4 @@
-import { Wallet, Users, FileText, TrendingUp, Unplug } from "lucide-react";
+import { Wallet, Users, FileText, TrendingUp, Unplug, CheckCircle2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { MetricCard } from "@/components/dashboard/metric-card";
@@ -11,6 +11,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ethers } from "ethers";
 import type { Dao, AgentEvent, MultisigTransaction } from "@shared/schema";
+import { Badge } from "@/components/ui/badge";
 
 export default function Dashboard() {
   const { toast } = useToast();
@@ -21,7 +22,7 @@ export default function Dashboard() {
   const [walletBalance, setWalletBalance] = useState<string>("");
   const [provider, setProvider] = useState<ethers.BrowserProvider | null>(null);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
-  
+
   // Fetch DAO data without polling (WebSocket will handle updates)
   const { data: dao, isLoading: isDaoLoading } = useQuery<Dao>({
     queryKey: ["/api/dao", daoId],
@@ -202,7 +203,7 @@ export default function Dashboard() {
         console.log('[Connect Wallet] Fetching balance...');
         balance = await Promise.race([
           ethProvider.getBalance(address),
-          new Promise<bigint>((_, reject) => 
+          new Promise<bigint>((_, reject) =>
             setTimeout(() => reject(new Error('Balance fetch timeout')), 10000)
           )
         ]);
@@ -220,7 +221,7 @@ export default function Dashboard() {
         console.log('[Connect Wallet] Checking network...');
         network = await Promise.race([
           ethProvider.getNetwork(),
-          new Promise<any>((_, reject) => 
+          new Promise<any>((_, reject) =>
             setTimeout(() => reject(new Error('Network check timeout')), 10000)
           )
         ]);
@@ -390,7 +391,7 @@ export default function Dashboard() {
     setWalletBalance("");
     toast({
       title: "钱包已断开",
-      description: "您的钱包已成功断开连接"
+      description: "您可以重新连接或切换到其他钱包地址",
     });
   };
 
@@ -531,7 +532,7 @@ export default function Dashboard() {
         toast({ title: "错误", description: "必须先创建Agent钱包并转账", variant: "destructive" });
         return;
       }
-      
+
       if (currentStep < 3) {
         toast({ title: "错误", description: "必须先为Agent账户转账", variant: "destructive" });
         return;
@@ -573,7 +574,7 @@ export default function Dashboard() {
         toast({ title: "错误", description: "必须先完成前面的步骤", variant: "destructive" });
         return;
       }
-      
+
       if (!dao?.safeAddress) {
         toast({ title: "错误", description: "必须先创建Safe多签钱包", variant: "destructive" });
         return;
@@ -677,7 +678,7 @@ export default function Dashboard() {
     {
       number: 2,
       title: "为 Agent 账户转账",
-      description: dao?.agentWalletAddress 
+      description: dao?.agentWalletAddress
         ? `Agent地址: ${dao.agentWalletAddress.slice(0, 6)}...${dao.agentWalletAddress.slice(-4)} - 转账 0.001 ETH 用于后续操作`
         : "转账 0.001 ETH 到 Agent 账户，用于支付 Gas 费用",
       status: getStepStatus(2),
@@ -725,45 +726,50 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
-        <div>
+      <header className="flex items-center justify-between px-6 py-4 border-b">
+        <div className="flex items-center gap-4">
           <h1 className="text-2xl font-semibold mb-1" data-testid="text-page-title">仪表板</h1>
           <p className="text-sm text-muted-foreground">
             欢迎使用DAO管理中心 - 所有操作将部署在 Base Sepolia 链上
           </p>
-        </div>
-        <div>
-          {walletAddress ? (
-            <div className="flex items-center gap-2">
-              <div className="text-right">
-                <div className="text-sm font-medium" data-testid="text-wallet-address">
-                  {walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}
-                </div>
-                <div className="text-xs text-muted-foreground" data-testid="text-wallet-balance">
-                  {parseFloat(walletBalance).toFixed(4)} ETH
-                </div>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={disconnectWallet}
-                data-testid="button-disconnect-wallet"
-              >
-                <Unplug className="h-4 w-4 mr-2" />
-                断开
-              </Button>
-            </div>
-          ) : (
-            <Button
-              onClick={connectWallet}
-              data-testid="button-connect-wallet"
-            >
-              <Wallet className="h-4 w-4 mr-2" />
-              连接钱包
-            </Button>
+          {dao?.isInitialized && (
+            <Badge variant="outline" className="gap-1">
+              <CheckCircle2 className="h-3 w-3" />
+              已初始化
+            </Badge>
           )}
         </div>
-      </div>
+        {walletAddress && (
+          <div className="flex items-center gap-2">
+            <div className="text-right">
+              <div className="text-sm font-medium" data-testid="text-wallet-address">
+                {walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}
+              </div>
+              <div className="text-xs text-muted-foreground" data-testid="text-wallet-balance">
+                {parseFloat(walletBalance).toFixed(4)} ETH
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={disconnectWallet}
+              data-testid="button-disconnect-wallet"
+            >
+              <Unplug className="h-4 w-4 mr-2" />
+              断开
+            </Button>
+          </div>
+        )}
+        {!walletAddress && (
+          <Button
+            onClick={connectWallet}
+            data-testid="button-connect-wallet"
+          >
+            <Wallet className="h-4 w-4 mr-2" />
+            连接钱包
+          </Button>
+        )}
+      </header>
 
       {!isInitialized && (
         <SetupWizard steps={setupSteps} currentStep={currentStep} />
