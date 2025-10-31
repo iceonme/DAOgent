@@ -8,7 +8,6 @@ import { toolRegistry } from "./lib/tool-registry";
 import { anpProtocol } from "./lib/anp-protocol";
 import { insertSignatureRequestSchema } from "@shared/schema";
 import { ethers } from "ethers"; // Make sure ethers is imported
-import { BLOCKCHAIN_CONFIG } from "./config"; // Assuming BLOCKCHAIN_CONFIG is available
 
 // Import agent tools to register them
 import "./lib/agent-tools";
@@ -110,7 +109,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         isInitialized: false,
         network: "base-sepolia",
         agentWalletAddress: undefined,
-        agentPrivateKey: undefined,
         safeAddress: undefined,
         safeThreshold: 2,
         safeOwners: undefined,
@@ -137,9 +135,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "DAO not found" });
       }
 
-      // SECURITY: Never expose private keys in API responses
-      const { agentPrivateKey, ...safeDao } = dao;
-      res.json(safeDao);
+      res.json(dao);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

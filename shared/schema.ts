@@ -4,11 +4,11 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // DAO Configuration
+// Note: agentPrivateKey removed - Agent uses global wallet from AGENT_MASTER_PRIVATE_KEY env var
 export const daos = pgTable("daos", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   agentWalletAddress: text("agent_wallet_address"),
-  agentPrivateKey: text("agent_private_key"),
   safeAddress: text("safe_address"),
   safeThreshold: integer("safe_threshold").default(2),
   safeOwners: jsonb("safe_owners").$type<string[]>(),

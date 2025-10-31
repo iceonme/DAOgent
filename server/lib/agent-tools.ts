@@ -2,8 +2,8 @@ import { ethers } from "ethers";
 import { toolRegistry } from "./tool-registry";
 import { storage } from "../storage";
 import { agentEvents } from "./agent-events";
+import { agentWallet } from "./agent-wallet";
 import {
-  createAgentWallet,
   deploySafeMultisig,
   deployERC20Token,
   getBalance,
@@ -23,7 +23,7 @@ import QRCode from "qrcode"; // Import QRCode
 toolRegistry.register({
   definition: {
     name: "create_agent_wallet",
-    description: "Generate a new Ethereum wallet for the AI Agent with a private key and address",
+    description: "Use the global Agent wallet address for this DAO (Agent wallet is shared across all DAOs)",
     parameters: {
       type: "object",
       properties: {},
@@ -31,7 +31,8 @@ toolRegistry.register({
     category: "wallet",
   },
   handler: async (params: { daoId: string }) => {
-    const wallet = ethers.Wallet.createRandom();
+    // Use the global Agent wallet (initialized from environment variable)
+    const address = agentWallet.getAddress();
 
     // Ensure DAO exists, create if it doesn't
     let dao = await storage.getDao(params.daoId);
@@ -42,7 +43,6 @@ toolRegistry.register({
         isInitialized: false,
         network: "base-sepolia",
         agentWalletAddress: undefined,
-        agentPrivateKey: undefined,
         safeAddress: undefined,
         safeThreshold: 2,
         safeOwners: undefined,
@@ -53,11 +53,10 @@ toolRegistry.register({
       }, params.daoId);
     }
 
-    // Update DAO with agent wallet info and mark step as processing
+    // Update DAO with agent wallet address and mark step as processing
     await storage.updateDao(params.daoId, {
-      agentWalletAddress: wallet.address,
-      agentPrivateKey: wallet.privateKey,
-      processingStep: 1, // Step 1: Agent wallet created (processing)
+      agentWalletAddress: address,
+      processingStep: 1, // Step 1: Agent wallet assigned (processing)
     });
 
     // Broadcast workflow update (tool_executed is emitted by agent-service.ts)
@@ -65,15 +64,14 @@ toolRegistry.register({
       daoId: params.daoId,
       event: {
         type: "workflow_updated",
-        title: "Agent 钱包已创建",
-        description: `钱包地址: ${wallet.address}`,
+        title: "Agent 钱包已分配",
+        description: `钱包地址: ${address}`,
       },
     });
 
-    // IMPORTANT: Never return private key in the result - it's stored securely in backend
     return {
-      address: wallet.address,
-      message: `Agent wallet created successfully: ${wallet.address}`,
+      address,
+      message: `Agent wallet assigned to DAO: ${address}`,
     };
   },
 });
@@ -189,17 +187,17 @@ toolRegistry.register({
       throw new Error("At least 3 owners required (2 users + Agent)");
     }
 
-    // Get agent's private key for deployment
+    // Get agent wallet for deployment
     const dao = await storage.getDao(params.daoId);
-    if (!dao || !dao.agentPrivateKey) {
-      throw new Error("Agent wallet not found. Please create agent wallet first.");
+    if (!dao) {
+      throw new Error("DAO not found. Please create DAO first.");
     }
 
-    // Deploy Safe multisig to blockchain
+    // Deploy Safe multisig to blockchain using Agent's global wallet
     const { safeAddress, txHash } = await deploySafeMultisig({
       owners,
       threshold,
-      deployerPrivateKey: dao.agentPrivateKey,
+      deployerPrivateKey: agentWallet.getWallet().privateKey,
     });
 
     // Update DAO with Safe info and mark step as processing
@@ -268,26 +266,22 @@ toolRegistry.register({
 
     const safeAddress = dao.safeAddress;
 
-    // Deploy token using Safe wallet (Safe will be initial owner and receive all tokens)
+    // Deploy token using Agent's global wallet
     console.log(`Deploying token ${name} (${symbol}) with total supply: ${totalSupply} to Safe: ${safeAddress}`);
 
-    // For deployment, we need Safe to be the initial owner
-    // We'll use Safe's createProxyWithNonce to deploy, but for now use Agent to deploy then transfer ownership
-    if (!dao.agentPrivateKey) {
-      throw new Error("Agent wallet not found. Cannot deploy token.");
-    }
+    const agentPrivateKey = agentWallet.getWallet().privateKey;
 
     const { tokenAddress, txHash: deployTxHash } = await deployERC20Token({
       name,
       symbol,
       totalSupply,
-      deployerPrivateKey: dao.agentPrivateKey,
+      deployerPrivateKey: agentPrivateKey,
     });
 
     console.log(`Token deployed at ${tokenAddress}, now transferring 50% to Safe...`);
 
     // Transfer 50% of tokens to Safe treasury, 50% stays in Agent wallet (representing contract reserve)
-    const signer = await getSigner(dao.agentPrivateKey);
+    const signer = await getSigner(agentPrivateKey);
     const tokenContract = new ethers.Contract(
       tokenAddress,
       [
