@@ -647,40 +647,18 @@ export default function Dashboard() {
         return;
       }
 
-      let userAddress = walletAddress;
-
-      if (!userAddress) {
-        toast({
-          title: "正在连接钱包",
-          description: "请在MetaMask中批准连接请求"
-        });
-
-        const result = await connectWallet();
-        if (!result.success || !result.address) {
-          return; // User cancelled or connection failed
-        }
-
-        userAddress = result.address;
-      }
-
-      // Call the existing fundAgentWallet function
-      await fundAgentWallet("0.001");
-
-      // After successful transfer, update DAO step to 3 (step 2 completed, ready for step 3)
-      const response = await apiRequest("PATCH", `/api/dao/${daoId}`, { setupStep: 3 });
-      console.log('[Fund Agent] DAO updated to step 3:', response);
-
-      // Force refresh DAO data
-      await queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
-      await queryClient.refetchQueries({ queryKey: ["/api/dao", daoId] });
-
+      // Send message to Agent to initiate transfer request
+      const message = `请为Agent账户 ${dao.agentWalletAddress} 转账 0.001 ETH`;
+      
       toast({
-        title: "转账成功",
-        description: "已成功为Agent账户充值，可以继续下一步"
+        title: "正在发送请求",
+        description: "Agent正在为您生成转账签名请求..."
       });
+
+      window.dispatchEvent(new CustomEvent('sendAgentMessage', { detail: { message } }));
     } catch (error: any) {
       console.error('[Fund Agent] Error:', error);
-      toast({ title: "转账失败", description: error.message, variant: "destructive" });
+      toast({ title: "错误", description: error.message, variant: "destructive" });
     }
   };
 

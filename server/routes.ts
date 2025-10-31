@@ -22,7 +22,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   wss.on('connection', (ws: WebSocket, req) => {
     const daoId = new URL(req.url || '', `http://${req.headers.host}`).searchParams.get('daoId') || 'default';
-    
+
     // Add client to dao-specific set
     if (!wsClients.has(daoId)) {
       wsClients.set(daoId, new Set());
@@ -87,7 +87,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/dao/initialize", async (req, res) => {
     try {
       const { name, id } = req.body;
-      
+
       if (!name) {
         return res.status(400).json({ error: "DAO name is required" });
       }
@@ -130,7 +130,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/dao/:id", async (req, res) => {
     try {
       const dao = await storage.getDao(req.params.id);
-      
+
       if (!dao) {
         return res.status(404).json({ error: "DAO not found" });
       }
@@ -148,23 +148,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { step, data } = req.body;
       const dao = await storage.getDao(req.params.id);
-      
+
       if (!dao) {
         return res.status(404).json({ error: "DAO not found" });
       }
 
       const updates: any = { setupStep: step };
-      
+
       // Merge step data into DAO
       Object.assign(updates, data);
-      
+
       // Mark as initialized if all steps complete
       if (step >= 3) {
         updates.isInitialized = true;
       }
 
       const updated = await storage.updateDao(req.params.id, updates);
-      
+
       // Create event
       await storage.createEvent({
         daoId: req.params.id,
@@ -235,7 +235,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/multisig/:txId/sign", async (req, res) => {
     try {
       const { address, signature } = req.body;
-      
+
       const tx = await storage.addSignature(req.params.txId, {
         address,
         signature,
@@ -272,7 +272,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/multisig/:txId", async (req, res) => {
     try {
       const tx = await storage.getMultisigTransaction(req.params.txId);
-      
+
       if (!tx) {
         return res.status(404).json({ error: "Transaction not found" });
       }
@@ -300,7 +300,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertSignatureRequestSchema.parse(req.body);
       const signatureRequest = await storage.createSignatureRequest(validatedData);
-      
+
       res.json(signatureRequest);
     } catch (error: any) {
       res.status(400).json({ error: error.message });
@@ -311,7 +311,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/signature-requests/:id", async (req, res) => {
     try {
       const signatureRequest = await storage.getSignatureRequest(req.params.id);
-      
+
       if (!signatureRequest) {
         return res.status(404).json({ error: "Signature request not found" });
       }
@@ -326,7 +326,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/signature-requests/slug/:slug", async (req, res) => {
     try {
       const signatureRequest = await storage.getSignatureRequestBySlug(req.params.slug);
-      
+
       if (!signatureRequest) {
         return res.status(404).json({ error: "Signature request not found" });
       }
@@ -401,6 +401,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: error.message });
     }
   });
+
+  // Update signature request status
+  app.patch("/api/signature-requests/:id", async (req, res) => {
+    const { id } = req.params;
+    const updates = req.body;
+
+    try {
+      await storage.updateSignatureRequest(parseInt(id), updates);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Failed to update signature request:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Notify Agent that signature is complete
+  app.post("/api/signature-requests/notify", async (req, res) => {
+    const { slug, txHash } = req.body;
+
+    try {
+      const signatureRequest = await storage.getSignatureRequestBySlug(slug);
+      if (!signatureRequest) {
+        return res.status(404).json({ error: "Signature request not found" });
+      }
+
+      // Check if this is a fund_agent_wallet request
+      if (signatureRequest.title === "Fund Agent Wallet") {
+        // Update DAO to step 3 (step 2 completed)
+        await storage.updateDao(signatureRequest.daoId, {
+          setupStep: 3,
+          processingStep: null
+        });
+
+        // Notify Agent
+        await agentService.notifyAgent(signatureRequest.daoId, {
+          type: "signature_completed",
+          title: "Agent转账已完成",
+          description: `转账交易: ${txHash}`,
+          data: { txHash }
+        });
+      }
+
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Failed to notify signature completion:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
 
   // ========== Agent Chat APIs ==========
 

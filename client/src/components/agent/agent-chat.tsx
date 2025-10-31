@@ -151,8 +151,12 @@ export function AgentChat({ messages, onSendMessage, isLoading = false, agentSta
                           title={
                             message.metadata.toolName === 'request_admin_signature' 
                               ? 'Admin Authorization Required'
+                              : message.metadata.toolName === 'fund_agent_wallet'
+                              ? 'Agent转账请求'
                               : 'Multisig Signature Required'
                           }
+                          requestId={message.metadata.requestId}
+                          transactionId={message.metadata.transactionId}
                         />
                       </div>
                     )}

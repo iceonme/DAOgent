@@ -1,17 +1,22 @@
-import { QrCode, ExternalLink, Copy, Check } from "lucide-react";
+import { QrCode, ExternalLink, Copy, Check, Pen } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { ethers } from "ethers";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface SignatureCardProps {
   signatureLink: string;
   qrCode?: string;
   title?: string;
+  requestId?: string;
+  transactionId?: string;
 }
 
-export function SignatureCard({ signatureLink, qrCode, title = "Signature Request" }: SignatureCardProps) {
+export function SignatureCard({ signatureLink, qrCode, title = "Signature Request", requestId, transactionId }: SignatureCardProps) {
   const [copied, setCopied] = useState(false);
+  const [isSigning, setIsSigning] = useState(false);
   const { toast } = useToast();
 
   const handleCopy = async () => {
@@ -34,6 +39,101 @@ export function SignatureCard({ signatureLink, qrCode, title = "Signature Reques
 
   const handleOpenLink = () => {
     window.open(signatureLink, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleSign = async () => {
+    if (!window.ethereum) {
+      toast({
+        title: "未检测到钱包",
+        description: "请安装MetaMask",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setIsSigning(true);
+
+    try {
+      // Extract slug from signatureLink
+      const slug = signatureLink.split('/sign/')[1];
+      
+      // Fetch signature request details
+      const response = await fetch(`/api/signature-requests/slug/${slug}`);
+      const signatureRequest = await response.json();
+
+      if (!signatureRequest) {
+        throw new Error("签名请求不存在");
+      }
+
+      // Parse the description to extract amount and recipient
+      const description = signatureRequest.description;
+      const amountMatch = description.match(/(\d+\.?\d*)\s*ETH/);
+      const recipientMatch = description.match(/0x[a-fA-F0-9]{40}/);
+
+      if (!amountMatch || !recipientMatch) {
+        throw new Error("无法解析转账信息");
+      }
+
+      const amount = amountMatch[1];
+      const recipient = recipientMatch[0];
+
+      // Get provider and signer
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
+
+      // Send transaction
+      const tx = await signer.sendTransaction({
+        to: recipient,
+        value: ethers.parseEther(amount)
+      });
+
+      toast({
+        title: "转账已发送",
+        description: `正在转账 ${amount} ETH...`
+      });
+
+      // Wait for confirmation
+      const receipt = await tx.wait();
+
+      // Update signature request status
+      await apiRequest("PATCH", `/api/signature-requests/${signatureRequest.id}`, {
+        status: "completed",
+        signature: tx.hash,
+        signedAt: new Date().toISOString()
+      });
+
+      // Notify backend that signature is complete
+      await apiRequest("POST", "/api/signature-requests/notify", {
+        slug,
+        txHash: tx.hash
+      });
+
+      toast({
+        title: "转账成功",
+        description: `已成功转账 ${amount} ETH`,
+      });
+
+      // Refresh DAO data
+      queryClient.invalidateQueries({ queryKey: ["/api/dao"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/events"] });
+
+    } catch (error: any) {
+      console.error("Sign error:", error);
+      if (error.code === 4001) {
+        toast({
+          title: "用户取消",
+          description: "您已取消签名"
+        });
+      } else {
+        toast({
+          title: "签名失败",
+          description: error.message || "签名过程中发生错误",
+          variant: "destructive"
+        });
+      }
+    } finally {
+      setIsSigning(false);
+    }
   };
 
   return (
@@ -62,6 +162,16 @@ export function SignatureCard({ signatureLink, qrCode, title = "Signature Reques
       <div className="flex gap-2">
         <Button
           size="sm"
+          onClick={handleSign}
+          className="flex-1"
+          disabled={isSigning}
+          data-testid="button-sign"
+        >
+          <Pen className="h-3 w-3 mr-1" />
+          {isSigning ? "签名中..." : "签名"}
+        </Button>
+        <Button
+          size="sm"
           variant="outline"
           onClick={handleCopy}
           className="flex-1"
@@ -70,23 +180,14 @@ export function SignatureCard({ signatureLink, qrCode, title = "Signature Reques
           {copied ? (
             <>
               <Check className="h-3 w-3 mr-1" />
-              Copied
+              已复制
             </>
           ) : (
             <>
               <Copy className="h-3 w-3 mr-1" />
-              Copy Link
+              复制链接
             </>
           )}
-        </Button>
-        <Button
-          size="sm"
-          onClick={handleOpenLink}
-          className="flex-1"
-          data-testid="button-open-link"
-        >
-          <ExternalLink className="h-3 w-3 mr-1" />
-          Open Link
         </Button>
       </div>
 
