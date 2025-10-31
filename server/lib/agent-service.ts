@@ -1,7 +1,7 @@
 import { openai, DEFAULT_MODEL } from "./openai-client";
 import { toolRegistry } from "./tool-registry";
 import { storage } from "../storage";
-import { agentEvents } from "./agent-tools";
+import { agentEvents } from "./agent-events";
 
 export class AgentService {
   private async getSystemPrompt(daoId: string): Promise<string> {
