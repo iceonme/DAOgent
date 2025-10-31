@@ -701,6 +701,7 @@ export default function Dashboard() {
 
   // Celebration effect state
   const [showCelebration, setShowCelebration] = React.useState(false);
+  const [showTokenDeployed, setShowTokenDeployed] = React.useState(false);
 
   // Show celebration when DAO is initialized
   React.useEffect(() => {
@@ -710,6 +711,15 @@ export default function Dashboard() {
       return () => clearTimeout(timer);
     }
   }, [dao?.isInitialized, dao?.setupStep]);
+
+  // Show token deployed celebration
+  React.useEffect(() => {
+    if (dao?.tokenAddress && !showTokenDeployed) {
+      setShowTokenDeployed(true);
+      const timer = setTimeout(() => setShowTokenDeployed(false), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [dao?.tokenAddress]);
 
   if (isDaoLoading) {
     return (
@@ -722,8 +732,43 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 p-6 relative">
-      {/* Celebration Effect */}
-      {showCelebration && (
+      {/* Token Deployment Celebration Effect */}
+      {showTokenDeployed && (
+        <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden">
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="text-9xl animate-bounce">🎊</div>
+          </div>
+          {/* Confetti animation */}
+          {[...Array(20)].map((_, i) => (
+            <div
+              key={i}
+              className="absolute text-4xl animate-confetti"
+              style={{
+                left: `${Math.random() * 100}%`,
+                top: '-10%',
+                animationDelay: `${Math.random() * 2}s`,
+                animationDuration: `${2 + Math.random() * 2}s`,
+              }}
+            >
+              {['🎉', '✨', '💎', '🚀', '⭐', '🌟'][Math.floor(Math.random() * 6)]}
+            </div>
+          ))}
+          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+            <div className="bg-background/95 backdrop-blur-sm border-2 border-primary rounded-lg p-8 shadow-2xl animate-scale-in">
+              <h2 className="text-3xl font-bold text-center mb-2">🎉 代币部署成功！</h2>
+              <p className="text-center text-muted-foreground">
+                {dao?.tokenName} ({dao?.tokenSymbol})
+              </p>
+              <p className="text-center text-sm text-muted-foreground mt-2 font-mono">
+                {dao?.tokenAddress?.slice(0, 10)}...{dao?.tokenAddress?.slice(-8)}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* DAO Initialization Celebration Effect */}
+      {showCelebration && !showTokenDeployed && (
         <div className="fixed inset-0 pointer-events-none z-50 flex items-center justify-center">
           <div className="text-9xl animate-bounce">🎉</div>
           <div className="absolute top-1/4 left-1/4 text-6xl animate-ping">✨</div>
@@ -783,90 +828,219 @@ export default function Dashboard() {
 
       {isInitialized && (
         <>
+          {/* DAO Overview Card */}
           <Card className="border-primary/50 bg-gradient-to-r from-primary/5 to-primary/10">
             <CardContent className="pt-6">
-              <div className="text-center space-y-2">
-                <h2 className="text-3xl font-bold">🎉 DAO初始化完成！</h2>
-                <p className="text-muted-foreground">
-                  您的DAO已成功部署在Base Sepolia链上，开始您的去中心化治理之旅
-                </p>
-                <div className="flex justify-center gap-8 mt-4 pt-4 border-t">
-                  <div className="text-center">
-                    <p className="text-sm text-muted-foreground">Safe地址</p>
-                    <p className="font-mono text-sm font-medium">{dao?.safeAddress?.slice(0, 10)}...{dao?.safeAddress?.slice(-8)}</p>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-2xl font-bold flex items-center gap-2">
+                      <CheckCircle2 className="h-6 w-6 text-primary" />
+                      {dao?.name || "DAOgent"} 管理中心
+                    </h2>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      您的DAO已成功部署在 Base Sepolia 测试网
+                    </p>
                   </div>
-                  <div className="text-center">
-                    <p className="text-sm text-muted-foreground">代币</p>
-                    <p className="font-medium">{dao?.tokenName} ({dao?.tokenSymbol})</p>
+                  <Badge variant="outline" className="gap-2">
+                    <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+                    运行中
+                  </Badge>
+                </div>
+                
+                <div className="grid gap-4 md:grid-cols-3 pt-4 border-t">
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">Safe 多签地址</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-mono text-sm font-medium truncate">
+                        {dao?.safeAddress?.slice(0, 10)}...{dao?.safeAddress?.slice(-8)}
+                      </p>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-6 w-6 flex-shrink-0"
+                        onClick={() => {
+                          navigator.clipboard.writeText(dao?.safeAddress || "");
+                          toast({ title: "已复制", description: "Safe地址已复制到剪贴板" });
+                        }}
+                      >
+                        <Copy className="h-3 w-3" />
+                      </Button>
+                    </div>
                   </div>
-                  <div className="text-center">
-                    <p className="text-sm text-muted-foreground">总供应量</p>
-                    <p className="font-medium">{dao?.tokenTotalSupply ? ethers.formatUnits(dao.tokenTotalSupply, 18) : "0"}</p>
+                  
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">代币合约</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-mono text-sm font-medium truncate">
+                        {dao?.tokenAddress?.slice(0, 10)}...{dao?.tokenAddress?.slice(-8)}
+                      </p>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-6 w-6 flex-shrink-0"
+                        onClick={() => {
+                          navigator.clipboard.writeText(dao?.tokenAddress || "");
+                          toast({ title: "已复制", description: "代币地址已复制到剪贴板" });
+                        }}
+                      >
+                        <Copy className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">代币信息</p>
+                    <p className="text-sm font-medium">
+                      {dao?.tokenName} ({dao?.tokenSymbol})
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      总量: {dao?.tokenTotalSupply ? Number(ethers.formatUnits(dao.tokenTotalSupply, 18)).toLocaleString() : "0"}
+                    </p>
                   </div>
                 </div>
               </div>
             </CardContent>
           </Card>
 
+          {/* Key Metrics */}
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <MetricCard
-              title="Safe Multisig"
-              value={dao?.safeAddress?.slice(0, 6) + "..." || "N/A"}
+              title="Safe 多签钱包"
+              value={dao?.safeAddress ? `${dao.safeAddress.slice(0, 6)}...` : "N/A"}
               icon={Wallet}
-              subtitle="Base Sepolia"
+              subtitle="Base Sepolia 链上"
             />
             <MetricCard
-              title="DAO Members"
+              title="签名成员"
               value={dao?.safeOwners?.length?.toString() || "3"}
               icon={Users}
-              subtitle={`${dao?.safeThreshold || 2}/${dao?.safeOwners?.length || 3} 签名阈值`}
+              subtitle={`需要 ${dao?.safeThreshold || 2} 个签名批准`}
             />
             <MetricCard
-              title="Active Proposals"
+              title="待处理提案"
               value={Array.isArray(pendingTxs) ? pendingTxs.length.toString() : "0"}
               icon={FileText}
-              subtitle={`${Array.isArray(pendingTxs) ? pendingTxs.length : 0} 等待签名`}
+              subtitle={Array.isArray(pendingTxs) && pendingTxs.length > 0 ? "需要签名" : "暂无待处理"}
             />
             <MetricCard
-              title="DAO Token"
+              title="DAO 代币"
               value={dao?.tokenSymbol || "N/A"}
               icon={TrendingUp}
-              subtitle={dao?.tokenName || ""}
+              subtitle={`${dao?.tokenName || ""}`}
             />
           </div>
 
+          {/* Main Content Grid */}
           <div className="grid gap-6 md:grid-cols-2">
+            {/* Quick Actions */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Quick Actions</CardTitle>
-                <CardDescription>Common DAO operations</CardDescription>
+                <CardTitle className="text-base">快捷操作</CardTitle>
+                <CardDescription>常用的 DAO 管理操作</CardDescription>
               </CardHeader>
               <CardContent className="space-y-2">
-                <Button className="w-full justify-start" variant="outline" data-testid="button-quick-transfer">
+                <Button 
+                  className="w-full justify-start" 
+                  variant="outline" 
+                  data-testid="button-quick-transfer"
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('sendAgentMessage', { 
+                      detail: { message: "我想创建一笔转账交易" } 
+                    }));
+                  }}
+                >
                   <Wallet className="mr-2 h-4 w-4" />
-                  Create Transfer
+                  创建转账交易
                 </Button>
-                <Button className="w-full justify-start" variant="outline" data-testid="button-quick-proposal">
+                <Button 
+                  className="w-full justify-start" 
+                  variant="outline" 
+                  data-testid="button-quick-proposal"
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('sendAgentMessage', { 
+                      detail: { message: "我想创建一个新提案" } 
+                    }));
+                  }}
+                >
                   <FileText className="mr-2 h-4 w-4" />
-                  New Proposal
+                  创建新提案
                 </Button>
-                <Button className="w-full justify-start" variant="outline" data-testid="button-quick-members">
+                <Button 
+                  className="w-full justify-start" 
+                  variant="outline" 
+                  data-testid="button-quick-members"
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('sendAgentMessage', { 
+                      detail: { message: "显示当前的成员列表" } 
+                    }));
+                  }}
+                >
                   <Users className="mr-2 h-4 w-4" />
-                  Manage Members
+                  管理成员
                 </Button>
               </CardContent>
             </Card>
 
-            <div className="space-y-3">
-              <h3 className="text-base font-semibold">Recent Activity</h3>
+            {/* Token Distribution */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">代币分配</CardTitle>
+                <CardDescription>初始代币分配情况</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <Wallet className="h-4 w-4 text-primary" />
+                    <span className="text-sm font-medium">Safe 金库</span>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-bold">50%</p>
+                    <p className="text-xs text-muted-foreground">
+                      {dao?.tokenTotalSupply ? (Number(ethers.formatUnits(dao.tokenTotalSupply, 18)) / 2).toLocaleString() : "0"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm font-medium">合约储备</span>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-bold">50%</p>
+                    <p className="text-xs text-muted-foreground">
+                      {dao?.tokenTotalSupply ? (Number(ethers.formatUnits(dao.tokenTotalSupply, 18)) / 2).toLocaleString() : "0"}
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Recent Activity */}
+            <div className="space-y-3 md:col-span-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-semibold">最近活动</h3>
+                <Button variant="ghost" size="sm" onClick={() => {
+                  // Navigate to events or refresh
+                  queryClient.invalidateQueries({ queryKey: ["/api/events", daoId] });
+                }}>
+                  刷新
+                </Button>
+              </div>
               {recentEvents.length === 0 ? (
-                <Card className="p-6 text-center text-sm text-muted-foreground">
-                  No recent activity
+                <Card className="p-8 text-center">
+                  <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+                  <p className="text-sm text-muted-foreground">暂无最近活动</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    开始使用 Agent 创建交易和提案
+                  </p>
                 </Card>
               ) : (
-                recentEvents.map(event => (
-                  <EventNotification key={event.id} {...event} />
-                ))
+                <div className="grid gap-3 md:grid-cols-2">
+                  {recentEvents.map(event => (
+                    <EventNotification key={event.id} {...event} />
+                  ))}
+                </div>
               )}
             </div>
           </div>
