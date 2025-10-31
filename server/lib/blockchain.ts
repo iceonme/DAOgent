@@ -163,18 +163,21 @@ export async function deployERC20Token(params: {
     // Create ContractFactory with precompiled bytecode
     const factory = new ethers.ContractFactory(ERC20_ABI, ERC20_BYTECODE, signer);
 
-    // Deploy the contract
+    // Deploy the contract with constructor parameters
     console.log("Deploying contract with params:", { name, symbol, totalSupply });
-    const contract = await factory.deploy(name, symbol, totalSupply);
+    const contract = await factory.deploy(name, symbol, totalSupply, {
+      gasLimit: 2000000, // 设置足够的 gas limit
+    });
 
-    console.log("Transaction sent:", contract.deploymentTransaction()?.hash);
+    const deployTx = contract.deploymentTransaction();
+    console.log("Transaction sent:", deployTx?.hash);
     console.log("Waiting for confirmation...");
 
     // Wait for deployment
     await contract.waitForDeployment();
 
     const address = await contract.getAddress();
-    const txHash = contract.deploymentTransaction()?.hash || "";
+    const txHash = deployTx?.hash || "";
 
     console.log("✅ Token deployed at:", address);
     console.log("Transaction hash:", txHash);
