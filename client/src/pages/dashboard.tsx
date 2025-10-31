@@ -182,8 +182,29 @@ export default function Dashboard() {
     }, 60000);
 
     try {
-      console.log('[Connect Wallet] Requesting accounts...');
+      console.log('[Connect Wallet] Requesting permissions to show account selector...');
       const ethProvider = new ethers.BrowserProvider(window.ethereum);
+      
+      // Request permissions to force MetaMask to show account selector
+      try {
+        await window.ethereum.request({
+          method: 'wallet_requestPermissions',
+          params: [{ eth_accounts: {} }]
+        });
+        console.log('[Connect Wallet] ✅ Permissions granted, account selector shown');
+      } catch (permError: any) {
+        // If user cancels the permission request, handle gracefully
+        if (permError.code === 4001) {
+          console.log('[Connect Wallet] User cancelled permission request');
+          clearTimeout(timeoutId);
+          setIsConnecting(false);
+          return { success: false };
+        }
+        // For other errors, continue with normal flow
+        console.log('[Connect Wallet] Permission request failed, continuing with eth_requestAccounts:', permError.message);
+      }
+      
+      // Now get the selected accounts
       const accounts = await ethProvider.send("eth_requestAccounts", []);
 
       if (!accounts || accounts.length === 0) {
