@@ -560,24 +560,7 @@ toolRegistry.register({
   },
 });
 
-// Removed mock assets (old code)a2e9Eb0cE3606eB48",
-        symbol: "USDC",
-        name: "USD Coin",
-        balance: "50000000000", // 50,000 USDC
-        decimals: 6,
-        valueUSD: 50000.00,
-      },
-    ];
 
-    await storage.cacheTreasuryAssets(params.safeAddress, mockAssets);
-
-    return {
-      safeAddress: params.safeAddress,
-      assets: mockAssets,
-      totalValueUSD: mockAssets.reduce((sum, asset) => sum + (asset.valueUSD || 0), 0),
-    };
-  },
-});
 
 // Tool: Request Admin Signature
 toolRegistry.register({
