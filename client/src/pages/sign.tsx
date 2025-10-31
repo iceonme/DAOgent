@@ -167,16 +167,19 @@ export default function Sign() {
         });
       }
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       setIsSigned(true);
       toast({
         title: "✅ 签名成功",
         description: "您的签名已记录",
       });
-      queryClient.invalidateQueries({ queryKey: ["/api/signature-requests/slug", slug] });
-      if (signatureRequest?.relatedId) {
-        queryClient.invalidateQueries({ queryKey: ["/api/multisig", signatureRequest.relatedId] });
-      }
+      // Invalidate queries to refresh data
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["/api/signature-requests/slug", slug] }),
+        signatureRequest?.relatedId 
+          ? queryClient.invalidateQueries({ queryKey: ["/api/multisig", signatureRequest.relatedId] })
+          : Promise.resolve()
+      ]);
     },
     onError: (error: any) => {
       toast({
@@ -256,6 +259,9 @@ export default function Sign() {
       </div>
     );
   }
+
+  // Check if request is completed
+  const isRequestCompleted = signatureRequest.status === "signed" || signatureRequest.status === "completed";
 
   const isAdminType = signatureRequest.signatureType === "admin";
 
@@ -532,12 +538,17 @@ export default function Sign() {
                         : "当前钱包地址不是Safe多签钱包的所有者，无法签名此交易"}
                     </AlertDescription>
                   </Alert>
-                ) : isSigned ? (
+                ) : isSigned || isRequestCompleted ? (
                   <Alert>
                     <CheckCircle2 className="h-4 w-4" />
                     <AlertTitle>已完成签名</AlertTitle>
                     <AlertDescription>
                       {isAdminType ? "您已经完成授权" : "您已经对此交易进行了签名授权"}
+                      {isExecutable && (
+                        <div className="mt-2 text-sm">
+                          ✅ 签名已收集完成，交易{isRequestCompleted ? "已" : "即将"}自动执行
+                        </div>
+                      )}
                     </AlertDescription>
                   </Alert>
                 ) : (
