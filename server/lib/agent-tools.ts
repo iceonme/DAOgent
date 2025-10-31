@@ -172,9 +172,7 @@ toolRegistry.register({
       },
       required: ["owners"],
     },
-    category: "multisig",
-  },
-  handler: async (params: { owners: string[]; threshold?: number; network?: string; daoId: string }) => {
+    handler: async (params: { owners: string[]; threshold?: number; network?: string; daoId: string }) => {
     const { owners, threshold = 2, network = "base-sepolia" } = params;
 
     // Validate owners
@@ -198,10 +196,10 @@ toolRegistry.register({
     // Update DAO with Safe info and mark step as processing
     await storage.updateDao(params.daoId, {
       safeAddress,
-      safeThreshold: threshold,
       safeOwners: owners,
-      network: network,
-      processingStep: 3, // Step 3: Safe multisig deployed (processing)
+      safeThreshold: threshold,
+      network,
+      processingStep: 4, // Step 4: Safe Multisig created (ready for token deployment)
     });
 
     // Broadcast workflow update (tool_executed is emitted by agent-service.ts)
@@ -284,7 +282,7 @@ toolRegistry.register({
     // Transfer all tokens to Safe
     const transferTx = await tokenContract.transfer(safeAddress, totalSupply);
     console.log(`Transfer transaction sent: ${transferTx.hash}`);
-    
+
     const transferReceipt = await transferTx.wait();
     console.log(`✅ All tokens transferred to Safe. Block: ${transferReceipt?.blockNumber}`);
 

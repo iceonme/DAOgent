@@ -200,7 +200,7 @@ RULES:
     });
 
     // Mark as initialized if final step is complete
-    if (dao.processingStep >= 4) {
+    if (dao.processingStep >= 5) {
       await storage.updateDao(daoId, {
         isInitialized: true,
       });
