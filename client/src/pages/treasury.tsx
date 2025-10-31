@@ -300,7 +300,20 @@ export default function Treasury() {
                 // Determine if this is ETH or token transfer
                 const isEthTransfer = BigInt(tx.value || "0") > BigInt(0);
                 const metadata = tx.metadata as any;
-                const tokenSymbol = isEthTransfer ? "ETH" : (dao?.tokenSymbol || "TOKEN");
+                
+                // Get token info - check metadata first, then check if it's the DAO token
+                let tokenSymbol = "ETH";
+                if (!isEthTransfer) {
+                  if (metadata?.tokenAddress) {
+                    // Check if it's the DAO token
+                    tokenSymbol = metadata.tokenAddress.toLowerCase() === dao?.tokenAddress?.toLowerCase() 
+                      ? (dao?.tokenSymbol || "TOKEN")
+                      : "TOKEN";
+                  } else {
+                    tokenSymbol = dao?.tokenSymbol || "TOKEN";
+                  }
+                }
+                
                 const recipientAddress = metadata?.recipientAddress || tx.to;
 
                 // Extract amount from data if it's a token transfer
