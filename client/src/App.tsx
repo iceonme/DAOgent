@@ -44,57 +44,55 @@ function AppContent() {
 
   // Initialize or load DAO with fixed default ID
   useEffect(() => {
-    let isMounted = true;
-    
     const initializeDao = async () => {
+      setIsInitializing(true);
       const DEFAULT_DAO_ID = "default-dao-id";
       
-      // Check if we already have daoId in state - avoid re-initialization
-      if (daoId) {
-        console.log('DAO already initialized:', daoId);
-        if (isMounted) setIsInitializing(false);
-        return;
-      }
-      
-      if (isMounted) setIsInitializing(true);
-      
       try {
-        // First, try to initialize/get DAO in one call
-        console.log('Initializing DAO:', DEFAULT_DAO_ID);
-        const createResponse = await apiRequest("POST", "/api/dao/initialize", { 
-          name: "DAOgent",
-          id: DEFAULT_DAO_ID
+        // Check if DAO exists using fetch (not apiRequest) to handle 404 gracefully
+        console.log('Checking for DAO:', DEFAULT_DAO_ID);
+        const response = await fetch(`/api/dao/${DEFAULT_DAO_ID}`, {
+          credentials: "include",
         });
         
-        const dao = await createResponse.json();
-        console.log('DAO initialized:', dao.id);
-        
-        if (isMounted) {
+        if (response.ok) {
+          const dao = await response.json();
+          console.log('Using existing default DAO:', dao.id);
           setDaoId(DEFAULT_DAO_ID);
           localStorage.setItem("daoId", DEFAULT_DAO_ID);
+        } else if (response.status === 404) {
+          // DAO doesn't exist, create it silently (this is expected on first visit)
+          console.log('Creating default DAO with ID:', DEFAULT_DAO_ID);
+          const createResponse = await apiRequest("POST", "/api/dao/initialize", { 
+            name: "DAOgent",
+            id: DEFAULT_DAO_ID
+          });
+          
+          const dao = await createResponse.json();
+          console.log('Default DAO created:', dao.id);
+          setDaoId(DEFAULT_DAO_ID);
+          localStorage.setItem("daoId", DEFAULT_DAO_ID);
+          // Don't show toast on initial creation to avoid noise
+        } else {
+          // Unexpected error status
+          throw new Error(`Unexpected response status: ${response.status}`);
         }
       } catch (error) {
         console.error("Failed to initialize DAO:", error);
-        if (isMounted) {
-          toast({
-            title: "初始化失败",
-            description: error instanceof Error ? error.message : "无法初始化DAO,请刷新页面重试",
-            variant: "destructive",
-          });
-          // Set a fallback ID to prevent undefined
-          setDaoId(DEFAULT_DAO_ID);
-          localStorage.setItem("daoId", DEFAULT_DAO_ID);
-        }
+        toast({
+          title: "初始化失败",
+          description: error instanceof Error ? error.message : "无法初始化DAO,请刷新页面重试",
+          variant: "destructive",
+        });
+        // Set a fallback ID to prevent undefined
+        setDaoId(DEFAULT_DAO_ID);
+        localStorage.setItem("daoId", DEFAULT_DAO_ID);
       } finally {
-        if (isMounted) setIsInitializing(false);
+        setIsInitializing(false);
       }
     };
 
     initializeDao();
-    
-    return () => {
-      isMounted = false;
-    };
   }, [toast]);
 
   // Load chat history
@@ -290,8 +288,6 @@ function AppContent() {
         queryClient.invalidateQueries({ queryKey: ["/api/dao", daoId] });
         queryClient.invalidateQueries({ queryKey: ["/api/events", daoId] });
         setAgentStatus("online");
-        // Dispatch event to clear loading states in dashboard
-        window.dispatchEvent(new CustomEvent('agentProcessingComplete'));
         break;
 
       case "system_event":

@@ -97,9 +97,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const existing = await storage.getDao(id);
         if (existing) {
           console.log(`DAO ${id} already exists, returning existing DAO`);
-          // SECURITY: Never expose private keys in API responses
-          const { agentPrivateKey, ...safeDao } = existing;
-          return res.json(safeDao);
+          return res.json(existing);
         }
       }
 
@@ -121,9 +119,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }, id);
 
       console.log(`DAO created successfully with id: ${dao.id}`);
-      // SECURITY: Never expose private keys in API responses
-      const { agentPrivateKey, ...safeDao } = dao;
-      res.json(safeDao);
+      res.json(dao);
     } catch (error: any) {
       console.error("Error creating DAO:", error);
       res.status(500).json({ error: error.message });
