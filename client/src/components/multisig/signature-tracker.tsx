@@ -64,6 +64,18 @@ export function SignatureTracker({ signers, threshold, expiresAt, className }: S
       <CardContent className="space-y-4">
         {/* Progress Bar */}
         <div className="space-y-2">
+          <div className="flex items-center justify-between text-sm mb-1">
+            <span className="text-muted-foreground">
+              已签名: <span className="font-semibold text-foreground">{signedCount}</span> / {threshold}
+            </span>
+            {isComplete ? (
+              <span className="text-status-confirmed text-xs font-medium">✓ 已达到阈值</span>
+            ) : (
+              <span className="text-muted-foreground text-xs">
+                还需 {threshold - signedCount} 个签名
+              </span>
+            )}
+          </div>
           <div className="h-2 bg-muted rounded-full overflow-hidden">
             <div 
               className={cn(
@@ -82,42 +94,64 @@ export function SignatureTracker({ signers, threshold, expiresAt, className }: S
         </div>
 
         {/* Signers */}
-        <div className="flex flex-wrap gap-3">
-          {signers.map((signer, idx) => (
-            <div 
-              key={signer.address} 
-              className="flex flex-col items-center gap-1.5"
-              data-testid={`signer-${idx}`}
-            >
-              <div className="relative">
-                <Avatar className={cn(
-                  "h-12 w-12 border-2",
-                  signer.hasSigned ? "border-status-confirmed" : "border-border"
-                )}>
-                  <AvatarFallback className={cn(
-                    signer.hasSigned && "bg-status-confirmed/10 text-status-confirmed"
+        <div className="space-y-3">
+          <p className="text-xs font-medium text-muted-foreground">签名者状态</p>
+          <div className="flex flex-wrap gap-3">
+            {signers.map((signer, idx) => (
+              <div 
+                key={signer.address} 
+                className="flex flex-col items-center gap-1.5"
+                data-testid={`signer-${idx}`}
+              >
+                <div className="relative">
+                  <Avatar className={cn(
+                    "h-12 w-12 border-2 transition-all",
+                    signer.hasSigned ? "border-status-confirmed shadow-md" : "border-border"
                   )}>
-                    {getInitials(signer.address, signer.name)}
-                  </AvatarFallback>
-                </Avatar>
-                {signer.hasSigned && (
-                  <div className="absolute -bottom-1 -right-1 h-5 w-5 bg-status-confirmed rounded-full flex items-center justify-center border-2 border-background">
-                    <Check className="h-3 w-3 text-white" />
-                  </div>
-                )}
-              </div>
-              <div className="text-center">
-                <p className="text-xs font-medium font-mono">
-                  {signer.name || `${signer.address.slice(0, 6)}...${signer.address.slice(-4)}`}
-                </p>
-                {signer.hasSigned && signer.signedAt && (
-                  <p className="text-xs text-muted-foreground">
-                    {new Date(signer.signedAt).toLocaleDateString()}
+                    <AvatarFallback className={cn(
+                      "transition-colors",
+                      signer.hasSigned && "bg-status-confirmed/10 text-status-confirmed"
+                    )}>
+                      {getInitials(signer.address, signer.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  {signer.hasSigned ? (
+                    <div className="absolute -bottom-1 -right-1 h-5 w-5 bg-status-confirmed rounded-full flex items-center justify-center border-2 border-background">
+                      <Check className="h-3 w-3 text-white" />
+                    </div>
+                  ) : (
+                    <div className="absolute -bottom-1 -right-1 h-5 w-5 bg-muted rounded-full flex items-center justify-center border-2 border-background">
+                      <Clock className="h-2.5 w-2.5 text-muted-foreground" />
+                    </div>
+                  )}
+                </div>
+                <div className="text-center">
+                  <p className="text-xs font-medium">
+                    {signer.name || `${signer.address.slice(0, 6)}...${signer.address.slice(-4)}`}
                   </p>
-                )}
+                  {signer.hasSigned ? (
+                    <Badge variant="outline" className="text-xs mt-1 bg-status-confirmed/10 text-status-confirmed border-status-confirmed/20">
+                      已签名
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-xs mt-1">
+                      待签名
+                    </Badge>
+                  )}
+                  {signer.hasSigned && signer.signedAt && (
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {new Date(signer.signedAt).toLocaleString('zh-CN', {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </CardContent>
     </Card>

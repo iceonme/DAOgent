@@ -280,15 +280,59 @@ export default function Treasury() {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {firstPendingTx && (
-          <SignatureTracker
-            signers={pendingSigners}
-            threshold={dao?.safeThreshold || 2}
-            expiresAt={firstPendingTx.expiresAt?.toString()}
-          />
+      <div className="space-y-6">
+        {/* Pending Transactions with Signature Status */}
+        {pendingTxs.length > 0 && (
+          <div>
+            <h3 className="text-base font-semibold mb-3">待签名交易</h3>
+            <div className="space-y-4">
+              {pendingTxs.map((tx) => {
+                const signers = dao?.safeOwners?.map((owner: string, idx: number) => {
+                  const signature = tx.signatures?.find((sig: any) => sig.address === owner);
+                  return {
+                    address: owner,
+                    name: idx === 0 ? "管理员" : idx === dao.safeOwners!.length - 1 ? "Agent" : `Owner ${idx}`,
+                    hasSigned: !!signature,
+                    signedAt: signature?.signedAt,
+                  };
+                }) || [];
+
+                return (
+                  <Card key={tx.id}>
+                    <CardHeader>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <CardTitle className="text-base">
+                            {tx.description || "多签交易"}
+                          </CardTitle>
+                          <CardDescription className="mt-1">
+                            转账 {formatTokenAmount(tx.value || "0", 18)} ETH 至 {tx.to.slice(0, 8)}...
+                          </CardDescription>
+                        </div>
+                        <Badge variant={tx.status === "pending" ? "secondary" : "default"}>
+                          {tx.status === "pending" ? "待签名" : tx.status === "executed" ? "已执行" : tx.status}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <SignatureTracker
+                        signers={signers}
+                        threshold={dao?.safeThreshold || 2}
+                        expiresAt={tx.expiresAt?.toString()}
+                      />
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
         )}
-        <TransactionList transactions={transactions as any} />
+
+        {/* Transaction History */}
+        <div>
+          <h3 className="text-base font-semibold mb-3">交易历史</h3>
+          <TransactionList transactions={transactions as any} />
+        </div>
       </div>
     </div>
   );
