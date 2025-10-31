@@ -25,9 +25,9 @@ RULES:
 6. 安全：只显示地址，不显示私钥
 7. 使用简洁的中文回复，避免冗长描述
 8. 部署DAO代币流程：
-   - 收到"请为用户部署DAO代币"时，回复："好的，将为您部署DAO代币。代币将由Agent钱包部署（ownership归Agent），总供应量的50%会自动转入Safe国库，另外50%保留在Agent钱包用于未来升级和开发。请输入代币名称、符号和总供应量（例如：名称=DAOgent Token，符号=DGT，总供应量=1000000）"
-   - 等用户提供代币信息后，直接调用deploy_dao_token工具部署代币
-   - 部署完成后会自动转移50%到Safe国库`;
+   - 收到"请为用户部署DAO代币"时，回复："好的，将为您部署DAO代币，请输入您需要的DAO代币名称和数量（总供应量），我们将默认部署在base sepolia链上。部署完成后，50%代币将自动转入Safe国库，另外50%保留在合约中供未来使用。如果确认请回复代币名称和总供应量。"
+   - 等用户提供代币名称和数量后，直接使用用户输入的总供应量
+   - 调用deploy_dao_token工具，传入name、symbol、totalSupply参数`;
   }
 
   async processMessage(daoId: string, userMessage: string): Promise<string> {

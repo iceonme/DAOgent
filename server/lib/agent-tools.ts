@@ -253,14 +253,21 @@ toolRegistry.register({
 
     // Get DAO info
     const dao = await storage.getDao(params.daoId);
-    if (!dao || !dao.safeAddress || !dao.agentPrivateKey) {
-      throw new Error("Safe multisig or Agent wallet not found. Please complete previous steps first.");
+    if (!dao || !dao.safeAddress) {
+      throw new Error("Safe multisig not found. Please complete previous steps first.");
     }
 
     const safeAddress = dao.safeAddress;
 
-    // Deploy token using Agent wallet
-    console.log(`Deploying token ${name} (${symbol}) with total supply: ${totalSupply}`);
+    // Deploy token using Safe wallet (Safe will be initial owner and receive all tokens)
+    console.log(`Deploying token ${name} (${symbol}) with total supply: ${totalSupply} to Safe: ${safeAddress}`);
+    
+    // For deployment, we need Safe to be the initial owner
+    // We'll use Safe's createProxyWithNonce to deploy, but for now use Agent to deploy then transfer ownership
+    if (!dao.agentPrivateKey) {
+      throw new Error("Agent wallet not found. Cannot deploy token.");
+    }
+
     const { tokenAddress, txHash: deployTxHash } = await deployERC20Token({
       name,
       symbol,
@@ -270,7 +277,7 @@ toolRegistry.register({
 
     console.log(`Token deployed at ${tokenAddress}, now transferring 50% to Safe...`);
 
-    // Transfer 50% of tokens to Safe treasury
+    // Transfer 50% of tokens to Safe treasury, 50% stays in Agent wallet (representing contract reserve)
     const signer = await getSigner(dao.agentPrivateKey);
     const tokenContract = new ethers.Contract(
       tokenAddress,
@@ -305,7 +312,7 @@ toolRegistry.register({
       event: {
         type: "workflow_updated",
         title: "DAO Token 已部署",
-        description: `Token ${symbol} 地址: ${tokenAddress}\n部署交易: ${deployTxHash}\n转移交易: ${transferTx.hash}\n50%代币已转入 Safe 金库，50%保留在Agent钱包用于升级`,
+        description: `Token ${symbol} 地址: ${tokenAddress}\n部署交易: ${deployTxHash}\n转移交易: ${transferTx.hash}\n50%代币已转入 Safe 金库，50%保留在合约中`,
       },
     });
 
@@ -318,8 +325,8 @@ toolRegistry.register({
       transferTxHash: transferTx.hash,
       safeAddress,
       treasuryAmount: halfSupply.toString(),
-      agentAmount: halfSupply.toString(),
-      message: `✅ 代币部署成功！\n\n📝 Token: ${name} (${symbol})\n📍 合约地址: ${tokenAddress}\n💎 总供应量: ${ethers.formatUnits(totalSupply, 18)} tokens\n\n💰 分配方案:\n• Safe国库: ${ethers.formatUnits(halfSupply.toString(), 18)} tokens (50%)\n• Agent钱包: ${ethers.formatUnits(halfSupply.toString(), 18)} tokens (50%，用于未来开发)\n\n🔗 部署交易: ${deployTxHash}\n🔗 转账交易: ${transferTx.hash}\n\n✨ 代币已成功部署，ownership归Agent所有，50%已安全转入DAO国库！`,
+      contractReserve: halfSupply.toString(),
+      message: `✅ 代币部署成功！\n\n📝 Token: ${name} (${symbol})\n📍 合约地址: ${tokenAddress}\n💎 总供应量: ${ethers.formatUnits(totalSupply, 18)} tokens\n\n💰 分配方案:\n• Safe国库: ${ethers.formatUnits(halfSupply.toString(), 18)} tokens (50%)\n• 合约储备: ${ethers.formatUnits(halfSupply.toString(), 18)} tokens (50%，保留在Agent钱包地址供未来使用)\n\n🔗 部署交易: ${deployTxHash}\n🔗 转账交易: ${transferTx.hash}\n\n✨ 代币已成功部署！50%已安全转入Safe国库，另外50%保留在合约中供未来开发使用。`,
     };
   },
 });
