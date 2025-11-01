@@ -1,4 +1,3 @@
-import { agentWallet } from "../agent-wallet";
 import { ethers } from "ethers";
 
 /**
@@ -29,22 +28,35 @@ export interface SendTransactionParams {
 
 export class WalletExtension {
   private network: string;
+  private wallet: ethers.HDNodeWallet | ethers.Wallet;
 
-  constructor(network: string = "base-sepolia") {
+  constructor(network: string, wallet: ethers.HDNodeWallet | ethers.Wallet) {
+    if (!wallet) {
+      throw new Error(
+        "WalletExtension requires a wallet instance. " +
+        "Use BaseAgent to create agent-scoped instances with proper isolation."
+      );
+    }
     this.network = network;
+    this.wallet = wallet;
+  }
+
+  /**
+   * Get the wallet instance
+   */
+  private getWallet(): ethers.HDNodeWallet | ethers.Wallet {
+    return this.wallet;
   }
 
   /**
    * Get wallet information for ANP-3x agent description
    */
   async getWalletInfo(): Promise<WalletInfo> {
-    if (!agentWallet.isReady()) {
-      await agentWallet.initialize();
-    }
+    const wallet = await this.getWallet();
 
     return {
-      address: agentWallet.getAddress(),
-      networks: ["base-sepolia", "base"], // Agent supports these networks
+      address: wallet.address,
+      networks: ["base-sepolia", "base"],
       supportedTokens: ["ETH", "USDC"],
     };
   }
@@ -54,12 +66,10 @@ export class WalletExtension {
    * Returns the agent's wallet address
    */
   async handleGetAddress(): Promise<{ address: string; network: string }> {
-    if (!agentWallet.isReady()) {
-      await agentWallet.initialize();
-    }
+    const wallet = await this.getWallet();
 
     return {
-      address: agentWallet.getAddress(),
+      address: wallet.address,
       network: this.network,
     };
   }
@@ -75,11 +85,8 @@ export class WalletExtension {
       throw new Error("Message is required");
     }
 
-    if (!agentWallet.isReady()) {
-      await agentWallet.initialize();
-    }
-
-    const signature = await agentWallet.signMessage(message);
+    const wallet = await this.getWallet();
+    const signature = await wallet.signMessage(message);
 
     return { signature };
   }
@@ -101,13 +108,8 @@ export class WalletExtension {
       throw new Error("'to' and 'value' are required");
     }
 
-    if (!agentWallet.isReady()) {
-      await agentWallet.initialize();
-    }
-
-    // For now, just validate params - actual sending would require provider connection
-    // In production, this would connect to the blockchain and send the transaction
-    const wallet = agentWallet.getWallet();
+    // Use instance wallet instead of global agentWallet
+    const wallet = await this.getWallet();
     
     // Validate address format
     if (!ethers.isAddress(to)) {
@@ -146,5 +148,7 @@ export class WalletExtension {
   }
 }
 
-// Export singleton instance
-export const walletExtension = new WalletExtension();
+// Legacy singleton export removed
+// walletExtension singleton has been deprecated
+// Use BaseAgent to create agent-scoped WalletExtension instances
+// See server/agents/base-agent.ts and server/agents/coordinator-agent.ts for examples

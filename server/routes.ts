@@ -5,7 +5,7 @@ import { storage } from "./storage";
 import { agentService } from "./lib/agent-service";
 import { agentEvents } from "./lib/agent-events";
 import { toolRegistry } from "./lib/tool-registry";
-import { anpProtocol } from "./lib/anp-protocol";
+import { coordinatorAgent } from "./agents/coordinator-agent";
 import { insertSignatureRequestSchema } from "@shared/schema";
 import { ethers } from "ethers"; // Make sure ethers is imported
 
@@ -580,7 +580,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({
       agents: [
         {
-          did: anpProtocol.getDID(),
+          did: coordinatorAgent.getDID(),
           url: "/ad.json",
         },
       ],
@@ -589,13 +589,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Agent description document (ANP protocol + ANP-3x extensions)
   app.get("/ad.json", async (req, res) => {
-    res.json(await anpProtocol.getAgentDescriptionDocument());
+    res.json(await coordinatorAgent.getAgentDescriptionDocument());
   });
 
   // JSON-RPC endpoint for inter-agent communication (ANP protocol)
   app.post("/rpc", async (req, res) => {
     try {
-      const result = await anpProtocol.handleJsonRpc(req.body);
+      const result = await coordinatorAgent.handleJsonRpc(req.body);
       res.json(result);
     } catch (error: any) {
       res.status(500).json({

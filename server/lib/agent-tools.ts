@@ -2,7 +2,7 @@ import { ethers } from "ethers";
 import { toolRegistry } from "./tool-registry";
 import { storage } from "../storage";
 import { agentEvents } from "./agent-events";
-import { agentWallet } from "./agent-wallet";
+import { coordinatorAgent } from "../agents/coordinator-agent";
 import {
   deploySafeMultisig,
   deployERC20Token,
@@ -32,7 +32,7 @@ toolRegistry.register({
   },
   handler: async (params: { daoId: string }) => {
     // Use the global Agent wallet (initialized from environment variable)
-    const address = agentWallet.getAddress();
+    const address = coordinatorAgent.getAddress();
 
     // Ensure DAO exists, create if it doesn't
     let dao = await storage.getDao(params.daoId);
@@ -197,7 +197,7 @@ toolRegistry.register({
     const { safeAddress, txHash } = await deploySafeMultisig({
       owners,
       threshold,
-      deployerPrivateKey: agentWallet.getWallet().privateKey,
+      deployerPrivateKey: coordinatorAgent.getWallet().privateKey,
     });
 
     // Update DAO with Safe info and mark step as processing
@@ -269,7 +269,7 @@ toolRegistry.register({
     // Deploy token using Agent's global wallet
     console.log(`Deploying token ${name} (${symbol}) with total supply: ${totalSupply} to Safe: ${safeAddress}`);
 
-    const agentPrivateKey = agentWallet.getWallet().privateKey;
+    const agentPrivateKey = coordinatorAgent.getWallet().privateKey;
 
     const { tokenAddress, txHash: deployTxHash } = await deployERC20Token({
       name,

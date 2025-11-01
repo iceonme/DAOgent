@@ -1,8 +1,6 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
-import { agentWallet } from "./lib/agent-wallet";
-
 const app = express();
 
 declare module 'http' {
@@ -48,14 +46,8 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  // Initialize Agent wallet from environment variable
-  const walletInit = await agentWallet.initialize();
-  if (walletInit.needsSecret) {
-    log("⚠️  Agent wallet generated but AGENT_MASTER_PRIVATE_KEY not in environment");
-    log(`⚠️  Add to Replit Secrets: ${walletInit.privateKey}`);
-  } else {
-    log(`✅ Agent wallet initialized: ${walletInit.address}`);
-  }
+  // CoordinatorAgent initializes its own wallet
+  // No need to initialize global agent wallet anymore
 
   const server = await registerRoutes(app);
 
