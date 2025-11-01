@@ -76,16 +76,15 @@ function AppContent() {
           description: error instanceof Error ? error.message : "无法初始化DAO,请刷新页面重试",
           variant: "destructive",
         });
-        // Set a fallback ID to prevent undefined
-        setDaoId(DEFAULT_DAO_ID);
-        localStorage.setItem("daoId", DEFAULT_DAO_ID);
+        // Don't set fallback ID - let user see the error
+        setDaoId(null);
       } finally {
         setIsInitializing(false);
       }
     };
 
     initializeDao();
-  }, [toast]);
+  }, []); // Remove toast dependency to prevent re-running
 
   // Load chat history
   const { data: chatHistory } = useQuery({
@@ -300,7 +299,7 @@ function AppContent() {
   const { isConnected } = useWebSocket({
     daoId: daoId || "",
     onEvent: handleWebSocketEvent,
-    enabled: !!daoId, // Only connect when daoId exists
+    enabled: !!daoId && !isInitializing, // Only connect when daoId exists and not initializing
   });
 
   const handleSendMessage = (message: string) => {
