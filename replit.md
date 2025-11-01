@@ -251,7 +251,16 @@ Each specialized Agent is designed for future independence:
 
 ### Architecture Refinement
 **Decision**: Agent Network Model (not multi-tenant SaaS)
-- MarsDAO is single-deployment instance serving one DAO
+- MarsDAO gets a dedicated DAOgent instance (`marsDAOgent`)
+- Multiple specialized Agents within one deployment
+- Agents communicate via ANP-3x RPC
+- Designed for future Agent extraction to independent services
+
+### Naming Convention
+- **ANP3xAgent**: Abstract base class for all ANP-3x compliant agents
+- **DAOgent**: General-purpose DAO orchestration agent (extends ANP3xAgent)
+- **marsDAOgent**: Singleton instance of DAOgent serving MarsDAO
+- Future agents: TreasuryAgent, SafeAgent, GovernanceAgent (all extend ANP3xAgent)-deployment instance serving one DAO
 - Multiple specialized Agents within one deployment
 - Agents communicate via ANP-3x RPC
 - Designed for future Agent extraction to independent services
@@ -275,13 +284,13 @@ Each specialized Agent is designed for future independence:
 - Removed x402 micropayment references
 - Adopted Web3-native payment approach (Economic Layer)
 
-### Multi-Agent Architecture Migration (November 2025)
+### Multi-Agent Architecture Migration (January 2025)
 **Completed**: Major architectural refactoring from global wallet singleton to multi-agent network
-- ✅ Created `BaseAgent` class (`server/agents/base-agent.ts`) - foundation for all specialized agents
+- ✅ Created `ANP3xAgent` class (`server/agents/anp3x-agent.ts`) - foundation for all ANP-3x compliant agents
 - ✅ Each agent now has isolated ANP-3x extension instances (wallet, capabilities)
-- ✅ Created `CoordinatorAgent` (`server/agents/coordinator-agent.ts`) - replaced legacy `anpProtocol` singleton
-- ✅ Migrated all routes and tools to use `coordinatorAgent` instead of global `agentWallet`
-- ✅ Removed global wallet singleton, achieved complete per-agent wallet isolation
+- ✅ Created `DAOgent` class (`server/agents/daogent.ts`) - general-purpose DAO orchestration agent
+- ✅ Migrated all routes and tools to use `marsDAOgent` (instance of DAOgent for MarsDAO)
+- ✅ Removed global wallet singleton, achieved complete per-agent wallet isolation isolation
 - ✅ System validated and architect-approved, production-ready
 
 **Impact**: Foundation established for adding specialized agents (Treasury, Safe, Governance) with independent wallets and RPC endpoints

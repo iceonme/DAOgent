@@ -48,8 +48,9 @@
 
 ### 2.2 Agent详细定义
 
-#### **A. DAO管理Agent (DAO Management Agent)**
-- **DID**: `did:wba:daogent.io:dao:<dao-id>`
+#### **A. DAOgent (DAO Orchestration Agent)**
+- **DID**: `did:wba:daogent.io:daogent:<dao-id>`
+- **类实现**: 继承自 `ANP3xAgent`
 - **职责**:
   - 管理单个DAO的完整生命周期
   - 持有DAO Agent钱包私钥（用于签名、部署合约）
@@ -504,12 +505,27 @@ function verifyRequest(request) {
 ### 6.2 ANP协议实现
 
 ```typescript
-// 每个Agent需实现的核心接口
-interface ANPAgent {
+// ANP3xAgent 抽象基类（已实现）
+export abstract class ANP3xAgent {
   getDID(): string;
   getCapabilities(): string[];
-  handleRpcRequest(request: JsonRpcRequest): Promise<JsonRpcResponse>;
-  discoverPeers(): Promise<AgentDescription[]>;
+  handleJsonRpc(request: JsonRpcRequest): Promise<JsonRpcResponse>;
+  getAgentDescriptionDocument(): Promise<AgentDescription>;
+  
+  // 子类需实现
+  protected abstract getCapabilities(): string[];
+}
+
+// DAOgent 实现示例
+export class DAOgent extends ANP3xAgent {
+  protected getCapabilities(): string[] {
+    return [
+      "dao_orchestration",
+      "chat_interface",
+      "treasury_coordination",
+      "safe_coordination"
+    ];
+  }
 }
 ```
 

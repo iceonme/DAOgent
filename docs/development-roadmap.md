@@ -105,17 +105,17 @@ export class WalletExtension {
 - 当前单体架构无法满足Agent Network需求
 - 专业Agent可以被第三方调用，实现生态化
 
-#### 第1步: BaseAgent基类 (1小时)
-- [ ] 创建 `server/agents/base-agent.ts`
-- [ ] 集成ANP-3x钱包能力
-- [ ] 实现统一RPC接口
-- [ ] 生成独立DID和钱包
+#### 第1步: ANP3xAgent基类 ✅ 已完成
+- [x] 创建 `server/agents/anp3x-agent.ts`
+- [x] 集成ANP-3x钱包能力
+- [x] 实现统一RPC接口
+- [x] 生成独立DID和钱包
 
-#### 第2步: CoordinatorAgent迁移 (1.5小时)
-- [ ] 创建 `server/agents/coordinator-agent.ts`
-- [ ] 迁移现有主Agent逻辑
-- [ ] 保持现有功能完整性
-- [ ] 添加Agent间调用能力
+#### 第2步: DAOgent实现 ✅ 已完成
+- [x] 创建 `server/agents/daogent.ts`
+- [x] 迁移现有主Agent逻辑
+- [x] 保持现有功能完整性
+- [x] 添加Agent间调用能力
 
 #### 第3步: Agent路由系统 (1小时)
 - [ ] 实现多Agent路由：`/rpc/coordinator`, `/rpc/treasury` 等
@@ -142,10 +142,10 @@ export class WalletExtension {
 - [ ] 确保所有功能不受影响
 
 **交付物**:
-- ✅ BaseAgent框架稳定
-- ✅ Coordinator Agent运行正常
-- ✅ Treasury/Safe Agent骨架就位
-- ✅ Agent路由系统完整
+- ✅ ANP3xAgent框架稳定
+- ✅ DAOgent (MarsDAO实例) 运行正常
+- ⏳ TreasuryAgent/SafeAgent骨架待创建
+- ⏳ Agent路由系统待实现
 - ✅ 为未来Agent独立部署打好基础
 
 ---
@@ -218,11 +218,11 @@ export class WalletExtension {
 ```
 server/
   agents/
-    base-agent.ts          # 基类（包含ANP-3x能力）
-    daogent-factory.ts     # DAOgent实例管理
-    safe-agent.ts          # Safe管理专业Agent
-    treasury-agent.ts      # 财务管理专业Agent
-    (future) query-agent.ts  # 链上查询Agent
+    anp3x-agent.ts         # ANP3xAgent基类（包含ANP-3x能力）
+    daogent.ts             # DAOgent（DAO编排Agent）
+    treasury-agent.ts      # 财务管理专业Agent（待实现）
+    safe-agent.ts          # Safe管理专业Agent（待实现）
+    governance-agent.ts    # 治理Agent（待实现）
 ```
 
 ---
