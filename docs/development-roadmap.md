@@ -95,55 +95,58 @@ export class WalletExtension {
 
 ---
 
-### **Phase 1.5: DAOgentFactory实现** (P0 - 立即开始) 🔥
+### **Phase 1.5: Agent Network实现** (P0 - 立即开始) 🔥
 
-**目标**: 确保每个DAO拥有独立的DAOgent实例
+**目标**: 将单体Agent拆分为多个专业Agent，实现Agent Network架构
 
-**为什么提前？**
-- MarsDAO需要专属Agent来提供最佳用户体验
+**为什么现在做？**
+- MarsDAO需要专业Agent来提供最佳管理能力
 - 这是架构基础，所有后续功能依赖它
-- 当前单Agent架构无法满足实际需求
+- 当前单体架构无法满足Agent Network需求
+- 专业Agent可以被第三方调用，实现生态化
 
-#### 第1步: 数据模型扩展 (0.5小时)
-- [ ] 扩展DAO schema：添加 `agentWalletPrivateKey`, `agentDID` 字段
-- [ ] 确保私钥安全存储（加密或使用Replit Secrets）
-
-#### 第2步: BaseAgent基类 (1小时)
+#### 第1步: BaseAgent基类 (1小时)
 - [ ] 创建 `server/agents/base-agent.ts`
 - [ ] 集成ANP-3x钱包能力
 - [ ] 实现统一RPC接口
-- [ ] 生成独立DID
+- [ ] 生成独立DID和钱包
 
-#### 第3步: DAOgentFactory (0.5小时)
-- [ ] 创建 `server/agents/daogent-factory.ts`
-- [ ] 实现Agent实例缓存（Map<daoId, BaseAgent>）
-- [ ] 实现Agent生命周期管理
+#### 第2步: CoordinatorAgent迁移 (1.5小时)
+- [ ] 创建 `server/agents/coordinator-agent.ts`
+- [ ] 迁移现有主Agent逻辑
+- [ ] 保持现有功能完整性
+- [ ] 添加Agent间调用能力
 
-#### 第4步: DAO创建流程改造 (1小时)
-- [ ] 修改DAO初始化：生成独立Agent钱包
-- [ ] 存储私钥到DAO记录
-- [ ] 自动创建Agent实例
+#### 第3步: Agent路由系统 (1小时)
+- [ ] 实现多Agent路由：`/rpc/coordinator`, `/rpc/treasury` 等
+- [ ] 每个Agent独立Agent描述文档：`/ad.json?agentType=treasury`
+- [ ] 统一错误处理和日志
 
-#### 第5步: Agent路由系统 (1小时)
-- [ ] RPC请求路由：`/rpc?daoId=xxx` → 对应Agent
-- [ ] Agent描述文档：`/ad.json?daoId=xxx`
-- [ ] WebSocket连接隔离：每个DAO独立通道
+#### 第4步: TreasuryAgent骨架 (0.5小时)
+- [ ] 创建 `server/agents/treasury-agent.ts`
+- [ ] 实现基础RPC接口骨架
+- [ ] 暂时转发到Coordinator（未来迁移功能）
+
+#### 第5步: SafeAgent骨架 (0.5小时)
+- [ ] 创建 `server/agents/safe-agent.ts`
+- [ ] 实现基础RPC接口骨架
+- [ ] 暂时转发到Coordinator（未来迁移功能）
 
 #### 第6步: 前端适配 (0.5小时)
-- [ ] 更新聊天界面：调用正确的Agent RPC
-- [ ] 显示当前DAO的Agent钱包地址
-- [ ] 支持多DAO切换
+- [ ] 更新聊天界面：调用Coordinator Agent
+- [ ] 显示多Agent状态（未来）
 
 #### 第7步: 端到端测试 (0.5小时)
-- [ ] 创建2个DAO，验证独立Agent
-- [ ] 测试ANP-3x RPC调用隔离
-- [ ] 验证Safe签名流程正常
+- [ ] 验证现有DAO初始化流程正常
+- [ ] 测试多Agent RPC路由
+- [ ] 确保所有功能不受影响
 
 **交付物**:
-- ✅ 每个DAO有独立DAOgent实例
-- ✅ 独立钱包和私钥管理
-- ✅ Agent间RPC路由系统
-- ✅ MarsDAO拥有专属Agent
+- ✅ BaseAgent框架稳定
+- ✅ Coordinator Agent运行正常
+- ✅ Treasury/Safe Agent骨架就位
+- ✅ Agent路由系统完整
+- ✅ 为未来Agent独立部署打好基础
 
 ---
 
