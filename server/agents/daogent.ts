@@ -119,3 +119,9 @@ export function getDAOgentInstance(daoName?: string): DAOgent {
 export function resetDAOgentInstance() {
   daogentInstance = null;
 }
+
+/**
+ * 导出 DAOgent 实例供系统使用
+ * 这个实例代表当前部署的 DAO 的专属 Agent
+ */
+export const daogent = getDAOgentInstance();

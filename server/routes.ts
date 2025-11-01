@@ -5,7 +5,7 @@ import { storage } from "./storage";
 import { agentService } from "./lib/agent-service";
 import { agentEvents } from "./lib/agent-events";
 import { toolRegistry } from "./lib/tool-registry";
-import { marsDAOgent } from "./agents/daogent";
+import { daogent } from "./agents/daogent";
 import { insertSignatureRequestSchema } from "@shared/schema";
 import { ethers } from "ethers"; // Make sure ethers is imported
 
@@ -22,8 +22,8 @@ const wsClients = new Map<string, Set<WebSocket>>();
  * The daoId parameter is kept for future compatibility but is not used for instance selection
  * since there is always exactly one DAOgent per deployment.
  */
-function getDAOgentInstance(daoId?: string): typeof marsDAOgent {
-  return marsDAOgent;
+function getDAOgentInstance(daoId?: string): typeof daogent {
+  return daogent;
 }
 
 
