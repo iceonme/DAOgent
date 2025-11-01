@@ -6,14 +6,23 @@
 ```
 当前项目 (单体DAOgent) ✅
     ↓
-ANP-3x扩展验证 (3个月)
+ANP-3x扩展验证 (已完成基础)
     ↓
-多Agent架构重构 (3个月)
+DAOgentFactory实现 (P0 - 立即进行) ← 当前重点
     ↓
-ANP3协议开发 (6个月)
+ANP-3x完整实现 (ANS + ActivityLog + Economic)
+    ↓
+工具→Agent改造
+    ↓
+ANP3协议开发 (6个月后)
     ↓
 生态系统建设 (持续)
 ```
+
+**关键变更** (2025-11-01):
+- **提前DAOgentFactory**：从Phase 4(Week 17-28)提前到P0优先级
+- **MarsDAO驱动**：以真实DAO需求驱动开发
+- **架构优先**：先解决"一个DAO一个Agent"问题
 
 ---
 
@@ -28,11 +37,14 @@ ANP3协议开发 (6个月)
 - ✅ Token部署
 - ✅ 财务管理功能
 - ✅ ANP-3x钱包扩展基础实现
+- ✅ ANP-3x能力协商机制
+- ✅ RPC方法：`getCapabilities`, `wallet.getAddress`, `wallet.signMessage`
 
-**当前架构问题**:
-- ⚠️ 所有功能耦合在一个Agent
-- ⚠️ 无法独立扩展
-- ⚠️ 难以被其他Agent调用
+**当前架构问题** (需要立即解决):
+- ⚠️ **一个主Agent服务所有DAO** - 无法隔离
+- ⚠️ **所有DAO共享一个钱包** - 安全隐患
+- ⚠️ **无法独立扩展** - 难以被其他Agent调用
+- ⚠️ **MarsDAO无法获得专属Agent** - 影响用户体验
 
 ---
 
@@ -74,11 +86,64 @@ export class WalletExtension {
 }
 ```
 
-#### Week 5-6: 测试与文档
+#### Week 5-6: 测试与文档 ⏳ 进行中
+- [x] 更新核心文档（anp-3x-specification.md, anp3-vision.md, replit.md）
+- [x] 添加Economic Layer扩展到规范
 - [ ] 编写ANP-3x集成测试
-- [ ] 更新API文档
 - [ ] 创建使用示例
 - [ ] 验证向后兼容性
+
+---
+
+### **Phase 1.5: DAOgentFactory实现** (P0 - 立即开始) 🔥
+
+**目标**: 确保每个DAO拥有独立的DAOgent实例
+
+**为什么提前？**
+- MarsDAO需要专属Agent来提供最佳用户体验
+- 这是架构基础，所有后续功能依赖它
+- 当前单Agent架构无法满足实际需求
+
+#### 第1步: 数据模型扩展 (0.5小时)
+- [ ] 扩展DAO schema：添加 `agentWalletPrivateKey`, `agentDID` 字段
+- [ ] 确保私钥安全存储（加密或使用Replit Secrets）
+
+#### 第2步: BaseAgent基类 (1小时)
+- [ ] 创建 `server/agents/base-agent.ts`
+- [ ] 集成ANP-3x钱包能力
+- [ ] 实现统一RPC接口
+- [ ] 生成独立DID
+
+#### 第3步: DAOgentFactory (0.5小时)
+- [ ] 创建 `server/agents/daogent-factory.ts`
+- [ ] 实现Agent实例缓存（Map<daoId, BaseAgent>）
+- [ ] 实现Agent生命周期管理
+
+#### 第4步: DAO创建流程改造 (1小时)
+- [ ] 修改DAO初始化：生成独立Agent钱包
+- [ ] 存储私钥到DAO记录
+- [ ] 自动创建Agent实例
+
+#### 第5步: Agent路由系统 (1小时)
+- [ ] RPC请求路由：`/rpc?daoId=xxx` → 对应Agent
+- [ ] Agent描述文档：`/ad.json?daoId=xxx`
+- [ ] WebSocket连接隔离：每个DAO独立通道
+
+#### 第6步: 前端适配 (0.5小时)
+- [ ] 更新聊天界面：调用正确的Agent RPC
+- [ ] 显示当前DAO的Agent钱包地址
+- [ ] 支持多DAO切换
+
+#### 第7步: 端到端测试 (0.5小时)
+- [ ] 创建2个DAO，验证独立Agent
+- [ ] 测试ANP-3x RPC调用隔离
+- [ ] 验证Safe签名流程正常
+
+**交付物**:
+- ✅ 每个DAO有独立DAOgent实例
+- ✅ 独立钱包和私钥管理
+- ✅ Agent间RPC路由系统
+- ✅ MarsDAO拥有专属Agent
 
 ---
 
@@ -120,57 +185,42 @@ export class WalletExtension {
 
 ---
 
-### **Phase 4: 多Agent架构迁移** (Week 17-28)
+### **Phase 4: 工具→专业Agent改造** (Month 4-6)
 
-**目标**: 将单体Agent拆分为5个独立Agent
+**目标**: 将现有工具改造为独立的专业Agent
 
-#### Week 17-20: Agent Factory基础
-- [ ] 创建 `server/agents/base-agent.ts`
-- [ ] 实现Agent注册机制
-- [ ] 创建Agent间RPC通信层
-- [ ] 设计Agent发现协议
-- [ ] 添加Agent间通信测试框架
+**前提条件**: 
+- ✅ DAOgentFactory已实现
+- ✅ BaseAgent框架稳定
+- ✅ Agent间RPC通信正常
+
+#### Month 4: Safe管理Agent
+- [ ] 从现有Safe工具提取逻辑
+- [ ] 继承BaseAgent基类
+- [ ] 实现RPC接口：`safe.create`, `safe.addOwner`, `safe.getInfo`
+- [ ] 集成到DAOgent调用链
+
+#### Month 5: Treasury Agent
+- [ ] 从现有财务工具提取逻辑
+- [ ] 实现RPC接口：`treasury.transfer`, `treasury.getBalance`
+- [ ] 添加财务分析功能
+- [ ] 支持多种资产管理
+
+#### Month 6: 集成测试与优化
+- [ ] 多Agent协作测试
+- [ ] 性能优化
+- [ ] 用户体验完善
 
 **新项目结构**:
 ```
 server/
   agents/
-    base-agent.ts          # 基类
-    dao-manager-agent.ts   # DAO管理
-    treasury-agent.ts      # 财务管理
-    multisig-agent.ts      # 多签服务
-    safe-manager-agent.ts  # Safe管理
-    query-agent.ts         # 查询服务
-    agent-factory.ts       # Agent工厂
+    base-agent.ts          # 基类（包含ANP-3x能力）
+    daogent-factory.ts     # DAOgent实例管理
+    safe-agent.ts          # Safe管理专业Agent
+    treasury-agent.ts      # 财务管理专业Agent
+    (future) query-agent.ts  # 链上查询Agent
 ```
-
-#### Week 21-26: 核心Agent实现
-每个Agent独立开发（每个1.5周）：
-
-**Week 21-22**: DAO管理Agent
-- [ ] 私钥管理
-- [ ] DAO初始化流程
-- [ ] 调用其他Agent
-- [ ] 单元测试
-
-**Week 23-24**: 财务管理Agent
-- [ ] 转账功能
-- [ ] 余额查询
-- [ ] 签名生成
-- [ ] 单元测试
-
-**Week 25-26**: Safe管理 + 多签 + 查询Agent
-- [ ] Safe部署和管理
-- [ ] 签名链接生成
-- [ ] 链上数据查询
-- [ ] 集成测试
-
-#### Week 27-28: 集成测试与优化
-- [ ] 5个Agent联调
-- [ ] 完整DAO初始化流程测试
-- [ ] ANP-3x支付流程集成
-- [ ] 性能优化
-- [ ] 用户界面适配
 
 ---
 
@@ -200,29 +250,41 @@ server/
 
 ## 📊 里程碑检查点
 
-### Checkpoint 1: ANP-3x基础验证 (Week 6)
+### Checkpoint 1: ANP-3x基础验证 ✅ 已通过
 **必须达成**:
 - ✅ 钱包扩展正常工作
 - ✅ 能力协商机制完整
-- ⏳ 测试覆盖率>80%
+- ⏳ 测试覆盖率>80% (待完成)
 
-**决策点**: 是否继续投入ANS开发？
+**决策**: 优先实现DAOgentFactory，暂缓ANS开发
 
 ---
 
-### Checkpoint 2: Web3扩展完成 (Week 16)
+### Checkpoint 1.5: DAOgentFactory上线 (立即目标) 🎯
+**必须达成**:
+- ⏳ 每个DAO有独立Agent实例
+- ⏳ Agent钱包独立管理
+- ⏳ RPC路由系统正常
+- ⏳ MarsDAO专属Agent可用
+
+**决策点**: DAOgentFactory稳定后，继续ANS或Economic Layer？
+
+---
+
+### Checkpoint 2: Web3扩展完成 (Month 3-4)
 **必须达成**:
 - ⏳ ANS域名系统可用
 - ⏳ 链上记账正常
+- ⏳ Economic Layer基础实现
 - ⏳ Gas成本可接受
 
-**决策点**: 是否开始多Agent重构？
+**决策点**: 是否开始工具→Agent改造？
 
 ---
 
-### Checkpoint 3: 多Agent上线 (Week 28)
+### Checkpoint 3: 专业Agent上线 (Month 6)
 **必须达成**:
-- ⏳ 5个Agent独立运行
+- ⏳ Safe Agent、Treasury Agent独立运行
 - ⏳ Agent Factory稳定
 - ⏳ 性能无明显下降
 
@@ -233,28 +295,27 @@ server/
 ## 🎯 当前行动 (本周)
 
 ### 已完成 ✅:
-1. **今天**: 
-   - ✅ 创建ANP-3x规范文档
+1. **2025-11-01**: 
+   - ✅ 创建ANP-3x规范文档（添加Economic Layer）
    - ✅ 创建ANP3愿景文档
    - ✅ 创建开发路线图
    - ✅ 实现基础钱包扩展
    - ✅ 实现能力协商机制
+   - ✅ 更新核心文档（replit.md, anp-3x-specification.md, development-roadmap.md）
+   - ✅ 明确架构分层和MarsDAO驱动策略
 
-### 下一步 (Week 2-3):
-1. **测试**:
-   - [ ] 编写钱包扩展单元测试
-   - [ ] 验证RPC方法正确性
-   - [ ] 测试向后兼容性
-   
-2. **文档**:
-   - [ ] 更新replit.md
-   - [ ] 编写API使用示例
-   - [ ] 创建开发者指南
+### 立即行动 (今天):
+1. **DAOgentFactory实现** (P0优先级):
+   - [ ] 扩展DAO schema（agentWalletPrivateKey, agentDID）
+   - [ ] 创建BaseAgent类
+   - [ ] 实现DAOgentFactory
+   - [ ] 修改DAO创建流程
+   - [ ] 实现Agent路由系统
+   - [ ] 前端适配
+   - [ ] 端到端测试
 
-3. **优化**:
-   - [ ] 性能测试
-   - [ ] 错误处理完善
-   - [ ] 日志优化
+**预计完成时间**: 4-5小时
+**关键目标**: MarsDAO获得专属Agent实例
 
 ---
 

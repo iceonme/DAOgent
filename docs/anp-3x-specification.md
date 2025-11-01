@@ -269,6 +269,114 @@ contract AgentActivityLog {
 
 ---
 
+### 4. **Economic Layer Extension** (优先级: P2)
+
+Agent创建和调用的支付/费用机制
+
+**能力标识**: `anp-3x:economic`
+
+**核心功能**:
+- Agent注册费用（防止垃圾注册）
+- RPC调用服务费（按需付费）
+- Gas费分摊机制
+- 订阅模式支持
+
+**设计原则**:
+- 基于Web3原生方式（非HTTP 402）
+- 支持多种支付Token（ETH, USDC等）
+- 链上可验证的支付记录
+- 自动结算，无需人工干预
+
+**智能合约接口** (概念设计):
+```solidity
+contract AgentPayment {
+    struct PaymentRecord {
+        address payer;
+        address recipient;
+        uint256 amount;
+        address token;
+        bytes32 serviceHash;
+        uint256 timestamp;
+    }
+    
+    // 注册Agent时支付
+    function payForRegistration(
+        string memory agentDID,
+        address paymentToken
+    ) external payable;
+    
+    // RPC调用时支付
+    function payForService(
+        address recipient,
+        bytes32 serviceHash,
+        address paymentToken,
+        uint256 amount
+    ) external payable;
+    
+    // 查询支付记录
+    function getPaymentHistory(address agent) 
+        external view returns (PaymentRecord[] memory);
+}
+```
+
+**RPC集成方式**:
+
+#### 方式1：预充值模式
+```json
+// 用户先充值到Agent服务账户
+{
+  "method": "economic.deposit",
+  "params": {
+    "amount": "1000000000000000000",  // 1 ETH
+    "token": "0x0000...0000"          // ETH地址
+  },
+  "returns": {
+    "txHash": "0xabc...",
+    "balance": "1000000000000000000"
+  }
+}
+
+// 后续RPC调用自动扣款
+{
+  "method": "wallet.getAddress",
+  "params": {},
+  "autoDeduct": true  // 自动从余额扣除服务费
+}
+```
+
+#### 方式2：签名授权模式
+```json
+// 每次调用附带支付签名
+{
+  "jsonrpc": "2.0",
+  "method": "ans.register",
+  "params": {
+    "name": "myagent.base"
+  },
+  "payment": {
+    "amount": "10000000000000000",   // 0.01 ETH
+    "token": "0x0000...0000",
+    "signature": "0xdef...",          // EIP-712签名
+    "deadline": 1735689600
+  }
+}
+```
+
+**费用标准** (示例):
+- Agent注册: 0.01 ETH
+- `wallet.getAddress`: 免费
+- `wallet.signMessage`: 0.0001 ETH
+- `ans.register`: 0.01 ETH
+- `activity.log`: Gas费用
+
+**未来扩展**:
+- Agent间自动结算
+- 基于信誉的动态定价
+- 批量支付优化
+- 跨链支付支持
+
+---
+
 ## 🔧 实现指南
 
 ### 能力协商机制
