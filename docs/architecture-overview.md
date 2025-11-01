@@ -1,7 +1,7 @@
 # DAOgent 项目架构总览
 
-> 版本: 1.0  
-> 日期: 2025-01-01  
+> 版本: 1.0
+> 日期: 2025-01-01
 > 目标受众: 技术团队、投资者、合作伙伴
 
 ---
@@ -141,11 +141,11 @@
 │                            ▲                                     │
 │  ┌────────────────────────────────────────────────────────┐     │
 │  │  Layer 0: ANP 1.0 Core                                 │     │
-│  │  - DID-WBA 身份系统                                     │     │
+│  │  - DID 身份系统 (did:anp3:base:0x...)                  │     │
 │  │  - JSON-RPC 2.0 协议                                   │     │
 │  │  - Agent Discovery (.well-known/agent-descriptions)   │     │
-│  │  - Agent Description Document (/ad.json)              │     │
-│  └────────────────────────────────────────────────────────┘     │
+│  │  - Agent Description Document (/rpc/:agentType/ad)    │     │
+│  │  └────────────────────────────────────────────────────┘     │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -595,8 +595,8 @@ useWebSocket({
 
 ## 📞 联系方式
 
-**项目维护**: DAOgent Core Team  
-**协议文档**: [docs/](./docs/)  
+**项目维护**: DAOgent Core Team
+**协议文档**: [docs/](./docs/)
 **问题讨论**: [docs/pending-decisions-index.md](./pending-decisions-index.md)
 
 ---
@@ -609,5 +609,5 @@ useWebSocket({
 
 ---
 
-**最后更新**: 2025-01-01  
+**最后更新**: 2025-01-01
 **架构版本**: 1.0 (Current State)
