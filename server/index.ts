@@ -1,6 +1,8 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { getDAOgentInstance } from "./agents/daogent";
+
 const app = express();
 
 declare module 'http' {
@@ -46,8 +48,18 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  // MarsDAOgent initializes its own wallet on import
-  // No need to initialize global agent wallet anymore
+  console.log("\n" + "═".repeat(70));
+  console.log("🏛️  DAOgent - DAO 管理平台正在启动...");
+  console.log("═".repeat(70) + "\n");
+
+  // Initialize DAOgent on startup (will prompt for DAO name in future)
+  // For now, we use a default name which will be replaced by user input
+  const daogent = getDAOgentInstance("DAOgent");
+
+  console.log("📌 重要提示:");
+  console.log("   本服务实例专为一个 DAO 设计");
+  console.log("   请在前端界面完成 DAO 初始化并设置 DAO 名称");
+  console.log("   初始化后,本平台将成为该 DAO 的专属管理后台\n");
 
   const server = await registerRoutes(app);
 
@@ -78,6 +90,7 @@ app.use((req, res, next) => {
     host: "0.0.0.0",
     reusePort: true,
   }, () => {
-    log(`serving on port ${port}`);
+    log(`\n✅ 服务已启动在端口 ${port}`);
+    log(`🌐 请访问前端界面开始 DAO 初始化\n`);
   });
 })();

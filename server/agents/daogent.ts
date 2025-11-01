@@ -73,7 +73,7 @@ let daogentInstance: DAOgent | null = null;
 
 /**
  * 获取或创建 DAOgent 实例
- * @param daoName - DAO 名称(用于日志),可选
+ * @param daoName - DAO 名称(用于显示),可选
  * @returns DAOgent 实例
  */
 export function getDAOgentInstance(daoName?: string): DAOgent {
@@ -86,16 +86,28 @@ export function getDAOgentInstance(daoName?: string): DAOgent {
     const initResult = daogentInstance.getInitResult();
     const displayName = daoName || "DAOgent";
     
+    console.log("\n" + "=".repeat(70));
+    console.log(`🚀 ${displayName} 管理平台初始化中...`);
+    console.log("=".repeat(70));
+    
     if (initResult?.needsSecret) {
-      console.warn("⚠️  DAOGENT_PRIVATE_KEY not found in environment");
-      console.warn(`⚠️  Generated new ${displayName} Agent wallet`);
-      console.warn(`⚠️  Address: ${initResult.address}`);
-      console.warn("⚠️  Please add the following to Replit Secrets:");
-      console.warn(`⚠️  Key: DAOGENT_PRIVATE_KEY`);
-      console.warn(`⚠️  Value: ${initResult.privateKey}`);
+      console.warn("\n⚠️  首次部署检测到:");
+      console.warn(`⚠️  未找到 DAOGENT_PRIVATE_KEY 环境变量`);
+      console.warn(`⚠️  已为 ${displayName} 生成新的 Agent 钱包`);
+      console.warn(`⚠️  钱包地址: ${initResult.address}\n`);
+      console.warn("📋 请按以下步骤保存钱包私钥:");
+      console.warn("   1. 打开 Replit 左侧工具栏 'Secrets' 面板");
+      console.warn("   2. 添加新的 Secret:");
+      console.warn(`      Key:   DAOGENT_PRIVATE_KEY`);
+      console.warn(`      Value: ${initResult.privateKey}`);
+      console.warn("   3. 重启服务以使用保存的私钥\n");
+      console.warn("⚠️  警告: 私钥只显示一次,请务必保存!");
     } else {
-      console.log(`✅ ${displayName} Agent initialized: ${daogentInstance.getAddress()}`);
+      console.log(`\n✅ ${displayName} Agent 已就绪`);
+      console.log(`   钱包地址: ${daogentInstance.getAddress()}`);
     }
+    
+    console.log("=".repeat(70) + "\n");
   }
   
   return daogentInstance;
