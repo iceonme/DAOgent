@@ -52,17 +52,10 @@ app.use((req, res, next) => {
   console.log("🏛️  DAOgent - DAO 管理平台正在启动...");
   console.log("═".repeat(70) + "\n");
 
-  // Initialize DAOgent on startup (will prompt for DAO name in future)
-  // For now, we use a default name which will be replaced by user input
-  const daogent = getDAOgentInstance("DAOgent");
-
   console.log("📌 重要提示:");
   console.log("   本服务实例专为一个 DAO 设计");
   console.log("   请在前端界面完成 DAO 初始化并设置 DAO 名称");
-  console.log("   初始化后,本平台将成为该 DAO 的专属管理后台\n");
-
-  // Initialize the DAOgent instance (with default name, will be updated when DAO is initialized)
-  getDAOgentInstance();
+  console.log("   初始化后,系统将自动创建 Agent 钱包\n");
 
   const server = await registerRoutes(app);
 
