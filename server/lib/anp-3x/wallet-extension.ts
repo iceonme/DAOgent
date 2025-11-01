@@ -6,6 +6,8 @@ import { ethers } from "ethers";
  * 
  * NOTE: This module is designed to be stateless and could be extracted
  * into an independent npm package (@daogent/anp-3x-sdk) in the future.
+ * 
+ * See server/agents/anp3x-agent.ts and server/agents/daogent.ts for usage examples.
  */
 
 export interface WalletInfo {
@@ -150,5 +152,5 @@ export class WalletExtension {
 
 // Legacy singleton export removed
 // walletExtension singleton has been deprecated
-// Use BaseAgent to create agent-scoped WalletExtension instances
-// See server/agents/base-agent.ts and server/agents/coordinator-agent.ts for examples
+// Use ANP3xAgent to create agent-scoped WalletExtension instances
+// See server/agents/anp3x-agent.ts and server/agents/daogent.ts for examples

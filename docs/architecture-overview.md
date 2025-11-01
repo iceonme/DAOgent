@@ -311,8 +311,8 @@ daogent/
 │
 ├── server/                    # 后端 Express 应用
 │   ├── agents/                # Agent 实现
-│   │   ├── base-agent.ts      # BaseAgent 基类
-│   │   └── coordinator-agent.ts # Coordinator Agent
+│   │   ├── anp3x-agent.ts     # ANP3xAgent 基类
+│   │   └── daogent.ts         # DAOgent (MarsDAO Agent)
 │   ├── lib/
 │   │   ├── anp-3x/            # ANP-3x 扩展
 │   │   │   ├── wallet-extension.ts
