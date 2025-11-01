@@ -25,6 +25,10 @@ export default function Dashboard() {
   const [walletBalance, setWalletBalance] = useState<string>("");
   const [provider, setProvider] = useState<ethers.BrowserProvider | null>(null);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
+  
+  // Celebration effect state - moved to top
+  const [showCelebration, setShowCelebration] = useState<boolean>(false);
+  const [showTokenDeployed, setShowTokenDeployed] = useState<boolean>(false);
 
   // Fetch DAO data without polling (WebSocket will handle updates)
   const { data: dao, isLoading: isDaoLoading } = useQuery<Dao>({
@@ -32,72 +36,13 @@ export default function Dashboard() {
     enabled: !!daoId,
   });
 
-  // If dao is null, show the initialization UI
-  if (!dao) {
-    return (
-      <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <CardTitle>初始化 DAO</CardTitle>
-            <CardDescription>请输入您的 DAO 名称开始</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              const formData = new FormData(e.currentTarget);
-              const daoName = formData.get('daoName') as string;
-
-              if (!daoName.trim()) {
-                alert('请输入 DAO 名称');
-                return;
-              }
-
-              try {
-                const response = await apiRequest("POST", "/api/dao/initialize", {
-                  name: daoName,
-                  id: "default-dao-id"
-                });
-                const newDao = await response.json();
-                // Store the new DAO ID
-                localStorage.setItem("daoId", newDao.id);
-                window.location.reload(); // Reload to update state
-              } catch (error) {
-                console.error('Failed to create DAO:', error);
-                alert('创建 DAO 失败,请重试');
-              }
-            }}>
-              <div className="space-y-4">
-                <div>
-                  <Label htmlFor="daoName">DAO 名称</Label>
-                  <Input
-                    id="daoName"
-                    name="daoName"
-                    placeholder="例如: MarsDAO, VenusDAO"
-                    required
-                    className="mt-1.5"
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    此名称将用于标识您的 DAO 实例和 Agent
-                  </p>
-                </div>
-                <Button type="submit" className="w-full">
-                  创建 DAO
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  // Fetch recent events
+  // Fetch recent events - moved BEFORE conditional return
   const { data: events = [] } = useQuery<AgentEvent[]>({
     queryKey: ["/api/events", daoId],
-    enabled: !!daoId,
+    enabled: !!daoId && !!dao,
   });
 
-  // Fetch pending transactions count
+  // Fetch pending transactions count - moved BEFORE conditional return
   const { data: pendingTxs = [] } = useQuery<MultisigTransaction[]>({
     queryKey: ["/api/multisig/pending", daoId],
     enabled: !!daoId && (dao?.isInitialized === true),
@@ -585,6 +530,24 @@ export default function Dashboard() {
     };
   }, [fundAgentWallet]);
 
+  // Show celebration when DAO is initialized
+  useEffect(() => {
+    if (dao?.isInitialized && dao?.setupStep === 4 && !showCelebration) {
+      setShowCelebration(true);
+      const timer = setTimeout(() => setShowCelebration(false), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [dao?.isInitialized, dao?.setupStep, showCelebration]);
+
+  // Show token deployed celebration
+  useEffect(() => {
+    if (dao?.tokenAddress && !showTokenDeployed) {
+      setShowTokenDeployed(true);
+      const timer = setTimeout(() => setShowTokenDeployed(false), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [dao?.tokenAddress, showTokenDeployed]);
+
   const handleCreateWallet = async () => {
     console.log('handleCreateWallet called');
     console.log('Current walletAddress:', walletAddress);
@@ -760,33 +723,80 @@ export default function Dashboard() {
     timestamp: event.createdAt?.toString() || "",
   }));
 
-  // Celebration effect state
-  const [showCelebration, setShowCelebration] = React.useState(false);
-  const [showTokenDeployed, setShowTokenDeployed] = React.useState(false);
-
-  // Show celebration when DAO is initialized
-  React.useEffect(() => {
-    if (dao?.isInitialized && dao?.setupStep === 4 && !showCelebration) {
-      setShowCelebration(true);
-      const timer = setTimeout(() => setShowCelebration(false), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [dao?.isInitialized, dao?.setupStep]);
-
-  // Show token deployed celebration
-  React.useEffect(() => {
-    if (dao?.tokenAddress && !showTokenDeployed) {
-      setShowTokenDeployed(true);
-      const timer = setTimeout(() => setShowTokenDeployed(false), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [dao?.tokenAddress]);
 
   if (isDaoLoading) {
     return (
       <div className="space-y-6 p-6">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-48 w-full" />
+      </div>
+    );
+  }
+
+  // If dao is null, show the initialization UI
+  if (!dao) {
+    return (
+      <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle data-testid="text-init-title">初始化 DAO</CardTitle>
+            <CardDescription>请输入您的 DAO 名称开始</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              const formData = new FormData(e.currentTarget);
+              const daoName = formData.get('daoName') as string;
+
+              if (!daoName.trim()) {
+                toast({
+                  title: "错误",
+                  description: "请输入 DAO 名称",
+                  variant: "destructive"
+                });
+                return;
+              }
+
+              try {
+                const response = await apiRequest("POST", "/api/dao/initialize", {
+                  name: daoName,
+                  id: "default-dao-id"
+                });
+                const newDao = await response.json();
+                // Store the new DAO ID
+                localStorage.setItem("daoId", newDao.id);
+                window.location.reload(); // Reload to update state
+              } catch (error) {
+                console.error('Failed to create DAO:', error);
+                toast({
+                  title: "创建失败",
+                  description: "创建 DAO 失败,请重试",
+                  variant: "destructive"
+                });
+              }
+            }}>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="daoName">DAO 名称</Label>
+                  <Input
+                    id="daoName"
+                    name="daoName"
+                    placeholder="例如: MarsDAO, VenusDAO"
+                    required
+                    className="mt-1.5"
+                    data-testid="input-dao-name"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    此名称将用于标识您的 DAO 实例和 Agent
+                  </p>
+                </div>
+                <Button type="submit" className="w-full" data-testid="button-create-dao">
+                  创建 DAO
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
       </div>
     );
   }
