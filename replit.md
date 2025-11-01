@@ -274,3 +274,14 @@ Each specialized Agent is designed for future independence:
 - Renamed from "ANP-X" to "ANP-3x" for consistency
 - Removed x402 micropayment references
 - Adopted Web3-native payment approach (Economic Layer)
+
+### Multi-Agent Architecture Migration (November 2025)
+**Completed**: Major architectural refactoring from global wallet singleton to multi-agent network
+- ✅ Created `BaseAgent` class (`server/agents/base-agent.ts`) - foundation for all specialized agents
+- ✅ Each agent now has isolated ANP-3x extension instances (wallet, capabilities)
+- ✅ Created `CoordinatorAgent` (`server/agents/coordinator-agent.ts`) - replaced legacy `anpProtocol` singleton
+- ✅ Migrated all routes and tools to use `coordinatorAgent` instead of global `agentWallet`
+- ✅ Removed global wallet singleton, achieved complete per-agent wallet isolation
+- ✅ System validated and architect-approved, production-ready
+
+**Impact**: Foundation established for adding specialized agents (Treasury, Safe, Governance) with independent wallets and RPC endpoints
