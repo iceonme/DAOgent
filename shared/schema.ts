@@ -143,6 +143,13 @@ export const anpAgentDescriptionSchema = z.object({
   capabilities: z.array(z.string()),
   endpoints: z.record(z.string()),
   publicKey: z.string().optional(),
+  // ANP-3x Web3 Extensions
+  walletInfo: z.object({
+    address: z.string(),
+    networks: z.array(z.string()),
+    supportedTokens: z.array(z.string()),
+  }).optional(),
+  extensions: z.array(z.string()).optional(), // ANP-3x extension identifiers
 });
 
 export type ANPAgentDescription = z.infer<typeof anpAgentDescriptionSchema>;

@@ -400,7 +400,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const updates = req.body;
 
     try {
-      await storage.updateSignatureRequest(parseInt(id), updates);
+      await storage.updateSignatureRequest(id, updates);
       res.json({ success: true });
     } catch (error: any) {
       console.error("Failed to update signature request:", error);
@@ -587,9 +587,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  // Agent description document (ANP protocol)
-  app.get("/ad.json", (req, res) => {
-    res.json(anpProtocol.getAgentDescriptionDocument());
+  // Agent description document (ANP protocol + ANP-3x extensions)
+  app.get("/ad.json", async (req, res) => {
+    res.json(await anpProtocol.getAgentDescriptionDocument());
   });
 
   // JSON-RPC endpoint for inter-agent communication (ANP protocol)

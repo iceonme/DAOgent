@@ -1,11 +1,14 @@
 import { type ANPAgentDescription } from "@shared/schema";
+import { walletExtension, capabilitiesManager, ANP3X_EXTENSIONS } from "./anp-3x";
 
 // ANP Protocol Integration
 // Based on Agent Network Protocol (ANP) for decentralized agent identity and communication
+// Extended with ANP-3x for Web3 capabilities
 
 export class ANPProtocol {
   private agentDID: string;
   private agentDescription: ANPAgentDescription;
+  private walletInfoInitialized = false;
 
   constructor() {
     // Generate DID-WBA (Decentralized Identifier - Web-Based Authentication)
@@ -14,10 +17,11 @@ export class ANPProtocol {
     this.agentDID = `did:wba:${domain}:agent`;
 
     // Create Agent Description Document (JSON-LD format)
+    // Note: walletInfo will be populated lazily when needed
     this.agentDescription = {
       did: this.agentDID,
       name: "DAOgent AI Agent",
-      description: "Autonomous AI agent for DAO management with Safe multisig, token deployment, and treasury operations",
+      description: "Autonomous AI agent for DAO management with Safe multisig, token deployment, and treasury operations. Supports ANP-3x Web3 extensions.",
       version: "1.0.0",
       capabilities: [
         "wallet_creation",
@@ -26,7 +30,8 @@ export class ANPProtocol {
         "treasury_operations",
         "natural_language_interface",
         "event_notifications",
-        "x402_micropayments",
+        // ANP-3x capabilities
+        ...capabilitiesManager.getSupportedExtensions(),
       ],
       endpoints: {
         chat: "/api/chat/message",
@@ -34,23 +39,44 @@ export class ANPProtocol {
         agentDescription: "/.well-known/agent-descriptions",
         websocket: "/ws",
       },
+      // ANP-3x extensions list
+      extensions: capabilitiesManager.getSupportedExtensions(),
     };
+  }
+
+  /**
+   * Initialize wallet info (called lazily to avoid blocking startup)
+   */
+  private async ensureWalletInfo() {
+    if (!this.walletInfoInitialized) {
+      try {
+        const walletInfo = await walletExtension.getWalletInfo();
+        this.agentDescription.walletInfo = walletInfo;
+        this.walletInfoInitialized = true;
+      } catch (error) {
+        console.error("Failed to initialize wallet info for ANP-3x:", error);
+      }
+    }
   }
 
   getDID(): string {
     return this.agentDID;
   }
 
-  getAgentDescription(): ANPAgentDescription {
+  async getAgentDescription(): Promise<ANPAgentDescription> {
+    await this.ensureWalletInfo();
     return this.agentDescription;
   }
 
   // Generate Agent Description Document for discovery
-  getAgentDescriptionDocument() {
-    return {
+  async getAgentDescriptionDocument() {
+    await this.ensureWalletInfo();
+    
+    const doc: any = {
       "@context": [
         "https://www.w3.org/ns/did/v1",
-        "https://agent-network-protocol.com/contexts/v1"
+        "https://agent-network-protocol.com/contexts/v1",
+        "https://anp-3x.io/contexts/v1" // ANP-3x context
       ],
       "id": this.agentDID,
       "type": "Agent",
@@ -77,6 +103,16 @@ export class ANPProtocol {
       ],
       "created": new Date().toISOString(),
     };
+
+    // Add ANP-3x extensions if available
+    if (this.agentDescription.walletInfo) {
+      doc.walletInfo = this.agentDescription.walletInfo;
+    }
+    if (this.agentDescription.extensions) {
+      doc.extensions = this.agentDescription.extensions;
+    }
+
+    return doc;
   }
 
   // Handle JSON-RPC requests (for inter-agent communication)
@@ -98,17 +134,29 @@ export class ANPProtocol {
     try {
       let result;
 
+      // Standard ANP methods
       switch (method) {
         case "getAgentInfo":
-          result = this.getAgentDescription();
+          result = await this.getAgentDescription();
           break;
         
         case "getCapabilities":
-          result = { capabilities: this.agentDescription.capabilities };
+          // ANP-3x enhanced capabilities response
+          await this.ensureWalletInfo();
+          result = await capabilitiesManager.handleGetCapabilities(
+            this.agentDescription.walletInfo
+          );
           break;
         
         case "ping":
           result = { status: "online", timestamp: new Date().toISOString() };
+          break;
+        
+        // ANP-3x wallet methods
+        case "wallet.getAddress":
+        case "wallet.signMessage":
+        case "wallet.sendTransaction":
+          result = await walletExtension.handleRpcMethod(method, params);
           break;
         
         default:
