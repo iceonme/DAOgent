@@ -1,15 +1,14 @@
-
 import { ANP3xAgent, type AgentConfig } from "./anp3x-agent";
 
 /**
  * DAOgent - DAO Orchestration Agent
- * 
+ *
  * Responsibilities:
  * - Coordinate with specialized Agents (Treasury, Safe, Governance)
  * - Handle user chat interactions
  * - Orchestrate DAO operations
  * - Future: Delegate to specialized Agents via ANP RPC
- * 
+ *
  * This is a general-purpose DAO management agent class.
  * Specific DAO instances (like MarsDAO) create instances of this class.
  */
@@ -23,9 +22,9 @@ export class DAOgent extends ANP3xAgent {
       privateKey,
       network: "base-sepolia",
     };
-    
+
     super(config);
-    
+
     // Register DAOgent-specific RPC methods
     this.registerDAOgentMethods();
   }
@@ -81,15 +80,15 @@ export function getDAOgentInstance(daoName?: string): DAOgent {
     // 从环境变量加载私钥(如果存在)
     const privateKey = process.env.DAOGENT_PRIVATE_KEY;
     daogentInstance = new DAOgent(privateKey);
-    
+
     // Log initialization result
     const initResult = daogentInstance.getInitResult();
     const displayName = daoName || "DAOgent";
-    
+
     console.log("\n" + "=".repeat(70));
     console.log(`🚀 ${displayName} 管理平台初始化中...`);
     console.log("=".repeat(70));
-    
+
     if (initResult?.needsSecret) {
       console.warn("\n⚠️  首次部署检测到:");
       console.warn(`⚠️  未找到 DAOGENT_PRIVATE_KEY 环境变量`);
@@ -106,10 +105,10 @@ export function getDAOgentInstance(daoName?: string): DAOgent {
       console.log(`\n✅ ${displayName} Agent 已就绪`);
       console.log(`   钱包地址: ${daogentInstance.getAddress()}`);
     }
-    
+
     console.log("=".repeat(70) + "\n");
   }
-  
+
   return daogentInstance;
 }
 

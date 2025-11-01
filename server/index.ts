@@ -61,6 +61,9 @@ app.use((req, res, next) => {
   console.log("   请在前端界面完成 DAO 初始化并设置 DAO 名称");
   console.log("   初始化后,本平台将成为该 DAO 的专属管理后台\n");
 
+  // Initialize the DAOgent instance (with default name, will be updated when DAO is initialized)
+  getDAOgentInstance();
+
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

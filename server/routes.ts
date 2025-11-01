@@ -5,7 +5,7 @@ import { storage } from "./storage";
 import { agentService } from "./lib/agent-service";
 import { agentEvents } from "./lib/agent-events";
 import { toolRegistry } from "./lib/tool-registry";
-import { daogent } from "./agents/daogent";
+import { getDAOgentInstance } from "./agents/daogent";
 import { insertSignatureRequestSchema } from "@shared/schema";
 import { ethers } from "ethers"; // Make sure ethers is imported
 
@@ -22,8 +22,8 @@ const wsClients = new Map<string, Set<WebSocket>>();
  * The daoId parameter is kept for future compatibility but is not used for instance selection
  * since there is always exactly one DAOgent per deployment.
  */
-function getDAOgentInstance(daoId?: string): typeof daogent {
-  return daogent;
+function getDAOgent(daoId?: string) {
+  return getDAOgentInstance();
 }
 
 
@@ -595,7 +595,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({
       agents: [
         {
-          did: getDAOgentInstance().getDID(),
+          did: getDAOgent().getDID(),
           url: agentDescriptionEndpoint,
         },
       ],
@@ -605,7 +605,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ANP-3x Agent Description endpoint
   app.get("/anp/description", async (_req, res) => {
     try {
-      const daogent = getDAOgentInstance();
+      const daogent = getDAOgent();
       const description = daogent.getAgentDescription();
       res.json(description);
     } catch (error: any) {
@@ -619,7 +619,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/anp/rpc", async (req, res) => {
     try {
       const { method, params } = req.body;
-      const daogent = getDAOgentInstance();
+      const daogent = getDAOgent();
       const result = await daogent.handleRPC(method, params);
       res.json(result);
     } catch (error: any) {
@@ -640,7 +640,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/ad.json", async (req, res) => {
     try {
       // This might need to be DAO-specific if the agent description varies per DAO
-      const agentDescription = getDAOgentInstance().getAgentDescriptionDocument();
+      const agentDescription = getDAOgent().getAgentDescriptionDocument();
       res.json(agentDescription);
     } catch (error: any) {
       console.error("Error getting agent description document:", error);
@@ -652,7 +652,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/rpc", async (req, res) => {
     try {
       // This might need to be DAO-specific if the RPC handling varies per DAO
-      const result = getDAOgentInstance().handleJsonRpc(req.body);
+      const result = getDAOgent().handleJsonRpc(req.body);
       res.json(result);
     } catch (error: any) {
       console.error("Error handling JSON-RPC:", error);
