@@ -2,7 +2,8 @@ import { openai, DEFAULT_MODEL } from "./openai-client";
 import { toolRegistry } from "./tool-registry";
 import { storage } from "../storage";
 import { agentEvents } from "./agent-events";
-import { marsDAOgent } from "../agents/daogent";
+// Import the new function to get a DAOgent instance
+import { getDAOgentInstance } from "../agents/daogent";
 
 export class AgentService {
   private async getSystemPrompt(daoId: string): Promise<string> {

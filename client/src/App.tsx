@@ -61,18 +61,10 @@ function AppContent() {
           setDaoId(DEFAULT_DAO_ID);
           localStorage.setItem("daoId", DEFAULT_DAO_ID);
         } else if (response.status === 404) {
-          // DAO doesn't exist, create it silently (this is expected on first visit)
-          console.log('Creating default DAO with ID:', DEFAULT_DAO_ID);
-          const createResponse = await apiRequest("POST", "/api/dao/initialize", { 
-            name: "DAOgent",
-            id: DEFAULT_DAO_ID
-          });
-          
-          const dao = await createResponse.json();
-          console.log('Default DAO created:', dao.id);
-          setDaoId(DEFAULT_DAO_ID);
-          localStorage.setItem("daoId", DEFAULT_DAO_ID);
-          // Don't show toast on initial creation to avoid noise
+          // DAO doesn't exist - user needs to initialize it with a name
+          console.log('DAO not found, user needs to initialize with a name');
+          setDaoId(null); // Clear daoId to show initialization UI
+          localStorage.removeItem("daoId");
         } else {
           // Unexpected error status
           throw new Error(`Unexpected response status: ${response.status}`);

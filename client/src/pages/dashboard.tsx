@@ -1,4 +1,4 @@
-import { Wallet, Users, FileText, TrendingUp, Unplug, CheckCircle2, Copy } from "lucide-react";
+import { Wallet, Users, FileText, TrendingUp, Unplug, CheckCircle2, Copy, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import React from "react";
@@ -13,6 +13,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Dao, AgentEvent, MultisigTransaction } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 
 export default function Dashboard() {
   const { toast } = useToast();
@@ -29,6 +31,65 @@ export default function Dashboard() {
     queryKey: ["/api/dao", daoId],
     enabled: !!daoId,
   });
+
+  // If dao is null, show the initialization UI
+  if (!dao) {
+    return (
+      <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle>初始化 DAO</CardTitle>
+            <CardDescription>请输入您的 DAO 名称开始</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              const formData = new FormData(e.currentTarget);
+              const daoName = formData.get('daoName') as string;
+
+              if (!daoName.trim()) {
+                alert('请输入 DAO 名称');
+                return;
+              }
+
+              try {
+                const response = await apiRequest("POST", "/api/dao/initialize", {
+                  name: daoName,
+                  id: "default-dao-id"
+                });
+                const newDao = await response.json();
+                // Store the new DAO ID
+                localStorage.setItem("daoId", newDao.id);
+                window.location.reload(); // Reload to update state
+              } catch (error) {
+                console.error('Failed to create DAO:', error);
+                alert('创建 DAO 失败,请重试');
+              }
+            }}>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="daoName">DAO 名称</Label>
+                  <Input
+                    id="daoName"
+                    name="daoName"
+                    placeholder="例如: MarsDAO, VenusDAO"
+                    required
+                    className="mt-1.5"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    此名称将用于标识您的 DAO 实例和 Agent
+                  </p>
+                </div>
+                <Button type="submit" className="w-full">
+                  创建 DAO
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   // Fetch recent events
   const { data: events = [] } = useQuery<AgentEvent[]>({
@@ -940,39 +1001,39 @@ export default function Dashboard() {
                 <CardDescription>常用的 DAO 管理操作</CardDescription>
               </CardHeader>
               <CardContent className="space-y-2">
-                <Button 
-                  className="w-full justify-start" 
-                  variant="outline" 
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
                   data-testid="button-quick-transfer"
                   onClick={() => {
-                    window.dispatchEvent(new CustomEvent('sendAgentMessage', { 
-                      detail: { message: "我想创建一笔转账交易" } 
+                    window.dispatchEvent(new CustomEvent('sendAgentMessage', {
+                      detail: { message: "我想创建一笔转账交易" }
                     }));
                   }}
                 >
                   <Wallet className="mr-2 h-4 w-4" />
                   创建转账交易
                 </Button>
-                <Button 
-                  className="w-full justify-start" 
-                  variant="outline" 
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
                   data-testid="button-quick-proposal"
                   onClick={() => {
-                    window.dispatchEvent(new CustomEvent('sendAgentMessage', { 
-                      detail: { message: "我想创建一个新提案" } 
+                    window.dispatchEvent(new CustomEvent('sendAgentMessage', {
+                      detail: { message: "我想创建一个新提案" }
                     }));
                   }}
                 >
                   <FileText className="mr-2 h-4 w-4" />
                   创建新提案
                 </Button>
-                <Button 
-                  className="w-full justify-start" 
-                  variant="outline" 
+                <Button
+                  className="w-full justify-start"
+                  variant="outline"
                   data-testid="button-quick-members"
                   onClick={() => {
-                    window.dispatchEvent(new CustomEvent('sendAgentMessage', { 
-                      detail: { message: "显示当前的成员列表" } 
+                    window.dispatchEvent(new CustomEvent('sendAgentMessage', {
+                      detail: { message: "显示当前的成员列表" }
                     }));
                   }}
                 >

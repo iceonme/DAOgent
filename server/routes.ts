@@ -15,6 +15,20 @@ import "./lib/agent-tools";
 // WebSocket client management
 const wsClients = new Map<string, Set<WebSocket>>();
 
+// Function to get the DAOgent instance based on daoId from the current request context
+// This is a placeholder and would typically involve looking up the daoId from the request
+// or a global context. For now, we'll assume a default or dynamically determined instance.
+// In a real-world scenario, you'd likely pass the daoId to this function and use it to
+// retrieve the correct agent instance.
+function getDAOgentInstance(daoId?: string): typeof marsDAOgent {
+  // Placeholder: In a real application, you would dynamically select the DAOgent
+  // instance based on the daoId. For now, we'll return the default marsDAOgent.
+  // This needs to be integrated with how daoId is available in these contexts.
+  console.warn("getDAOgentInstance called without a clear mechanism to determine daoId. Using default marsDAOgent.");
+  return marsDAOgent;
+}
+
+
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
 
@@ -577,28 +591,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Agent discovery endpoint (ANP protocol)
   app.get("/.well-known/agent-descriptions", (req, res) => {
+    // Note: This endpoint might need to be updated to be DAO-specific if agents are per-DAO
+    // For now, it points to a default or a mechanism to get the correct agent.
+    const agentDescriptionEndpoint = "/ad.json"; // Default endpoint
     res.json({
       agents: [
         {
-          did: marsDAOgent.getDID(), // Updated to marsDAOgent
-          url: "/ad.json",
+          did: getDAOgentInstance().getDID(),
+          url: agentDescriptionEndpoint,
         },
       ],
     });
   });
 
-  // Agent description document (ANP protocol + ANP-3x extensions)
-  app.get("/ad.json", async (req, res) => {
-    const agentDescription = await marsDAOgent.getAgentDescriptionDocument(); // Updated to marsDAOgent
-    res.json(agentDescription);
+  // ANP-3x Agent Description endpoint
+  app.get("/anp/description", async (_req, res) => {
+    try {
+      const daogent = getDAOgentInstance();
+      const description = daogent.getAgentDescription();
+      res.json(description);
+    } catch (error: any) {
+      console.error("Error getting agent description:", error);
+      res.status(500).json({ error: error.message });
+    }
   });
 
-  // JSON-RPC endpoint for inter-agent communication (ANP protocol)
-  app.post("/rpc", async (req, res) => {
+
+  // ANP-3x RPC endpoint
+  app.post("/anp/rpc", async (req, res) => {
     try {
-      const result = await marsDAOgent.handleJsonRpc(req.body); // Updated to marsDAOgent
+      const { method, params } = req.body;
+      const daogent = getDAOgentInstance();
+      const result = await daogent.handleRPC(method, params);
       res.json(result);
     } catch (error: any) {
+      console.error("Error handling RPC request:", error);
+      res.status(500).json({
+        jsonrpc: "2.0",
+        id: req.body?.id, // Use optional chaining for safety
+        error: {
+          code: -32603,
+          message: error.message || "Internal error",
+        },
+      });
+    }
+  });
+
+
+  // Agent description document (ANP protocol + ANP-3x extensions) - This seems to be a duplicate or older way of serving AD
+  app.get("/ad.json", async (req, res) => {
+    try {
+      // This might need to be DAO-specific if the agent description varies per DAO
+      const agentDescription = getDAOgentInstance().getAgentDescriptionDocument();
+      res.json(agentDescription);
+    } catch (error: any) {
+      console.error("Error getting agent description document:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // JSON-RPC endpoint for inter-agent communication (ANP protocol) - This seems to be a duplicate of /anp/rpc
+  app.post("/rpc", async (req, res) => {
+    try {
+      // This might need to be DAO-specific if the RPC handling varies per DAO
+      const result = getDAOgentInstance().handleJsonRpc(req.body);
+      res.json(result);
+    } catch (error: any) {
+      console.error("Error handling JSON-RPC:", error);
       res.status(500).json({
         jsonrpc: "2.0",
         id: req.body.id,
@@ -609,6 +668,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
   });
+
 
   return httpServer;
 }

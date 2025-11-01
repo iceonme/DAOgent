@@ -65,20 +65,45 @@ export class DAOgent extends ANP3xAgent {
   }
 }
 
-// Create singleton DAOgent instance for MarsDAO
-// Load from environment variable if available
-const MARSDAO_AGENT_PRIVATE_KEY = process.env.COORDINATOR_AGENT_PRIVATE_KEY;
-export const marsDAOgent = new DAOgent(MARSDAO_AGENT_PRIVATE_KEY);
+/**
+ * DAOgent 实例管理
+ * 每个 DAO 部署实例只有一个 DAOgent,在首次 DAO 初始化时创建
+ */
+let daogentInstance: DAOgent | null = null;
 
-// Log initialization result
-const initResult = marsDAOgent.getInitResult();
-if (initResult?.needsSecret) {
-  console.warn("⚠️  COORDINATOR_AGENT_PRIVATE_KEY not found in environment");
-  console.warn("⚠️  Generated new MarsDAO Agent wallet");
-  console.warn(`⚠️  Address: ${initResult.address}`);
-  console.warn("⚠️  Please add the following to Replit Secrets:");
-  console.warn(`⚠️  Key: COORDINATOR_AGENT_PRIVATE_KEY`);
-  console.warn(`⚠️  Value: ${initResult.privateKey}`);
-} else {
-  console.log(`✅ MarsDAO Agent initialized: ${marsDAOgent.getAddress()}`);
+/**
+ * 获取或创建 DAOgent 实例
+ * @param daoName - DAO 名称(用于日志),可选
+ * @returns DAOgent 实例
+ */
+export function getDAOgentInstance(daoName?: string): DAOgent {
+  if (!daogentInstance) {
+    // 从环境变量加载私钥(如果存在)
+    const privateKey = process.env.DAOGENT_PRIVATE_KEY;
+    daogentInstance = new DAOgent(privateKey);
+    
+    // Log initialization result
+    const initResult = daogentInstance.getInitResult();
+    const displayName = daoName || "DAOgent";
+    
+    if (initResult?.needsSecret) {
+      console.warn("⚠️  DAOGENT_PRIVATE_KEY not found in environment");
+      console.warn(`⚠️  Generated new ${displayName} Agent wallet`);
+      console.warn(`⚠️  Address: ${initResult.address}`);
+      console.warn("⚠️  Please add the following to Replit Secrets:");
+      console.warn(`⚠️  Key: DAOGENT_PRIVATE_KEY`);
+      console.warn(`⚠️  Value: ${initResult.privateKey}`);
+    } else {
+      console.log(`✅ ${displayName} Agent initialized: ${daogentInstance.getAddress()}`);
+    }
+  }
+  
+  return daogentInstance;
+}
+
+/**
+ * 重置 DAOgent 实例(仅用于测试)
+ */
+export function resetDAOgentInstance() {
+  daogentInstance = null;
 }
