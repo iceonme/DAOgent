@@ -46,7 +46,7 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  // CoordinatorAgent initializes its own wallet
+  // MarsDAOgent initializes its own wallet on import
   // No need to initialize global agent wallet anymore
 
   const server = await registerRoutes(app);
