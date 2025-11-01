@@ -5,7 +5,7 @@ import { storage } from "./storage";
 import { agentService } from "./lib/agent-service";
 import { agentEvents } from "./lib/agent-events";
 import { toolRegistry } from "./lib/tool-registry";
-import { coordinatorAgent } from "./agents/coordinator-agent";
+import { marsDAOgent } from "./agents/daogent"; // Updated import
 import { insertSignatureRequestSchema } from "@shared/schema";
 import { ethers } from "ethers"; // Make sure ethers is imported
 
@@ -580,7 +580,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({
       agents: [
         {
-          did: coordinatorAgent.getDID(),
+          did: marsDAOgent.getDID(), // Updated to marsDAOgent
           url: "/ad.json",
         },
       ],
@@ -589,13 +589,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Agent description document (ANP protocol + ANP-3x extensions)
   app.get("/ad.json", async (req, res) => {
-    res.json(await coordinatorAgent.getAgentDescriptionDocument());
+    const agentDescription = await marsDAOgent.getAgentDescriptionDocument(); // Updated to marsDAOgent
+    res.json(agentDescription);
   });
 
   // JSON-RPC endpoint for inter-agent communication (ANP protocol)
   app.post("/rpc", async (req, res) => {
     try {
-      const result = await coordinatorAgent.handleJsonRpc(req.body);
+      const result = await marsDAOgent.handleJsonRpc(req.body); // Updated to marsDAOgent
       res.json(result);
     } catch (error: any) {
       res.status(500).json({

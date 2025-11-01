@@ -2,13 +2,14 @@ import { openai, DEFAULT_MODEL } from "./openai-client";
 import { toolRegistry } from "./tool-registry";
 import { storage } from "../storage";
 import { agentEvents } from "./agent-events";
+import { marsDAOgent } from "../agents/daogent";
 
 export class AgentService {
   private async getSystemPrompt(daoId: string): Promise<string> {
     const dao = await storage.getDao(daoId);
     const toolDefinitions = toolRegistry.getDefinitions();
 
-    return `You are DAOgent, a concise AI assistant for managing DAOs. You communicate in Chinese (简体中文).
+    return `You are DAOgent, a concise AI AI assistant for managing DAOs. You communicate in Chinese (简体中文).
 
 Current DAO State:
 ${JSON.stringify(dao, null, 2)}
