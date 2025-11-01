@@ -35,7 +35,7 @@ export function SetupWizard({ steps, currentStep, className }: SetupWizardProps)
           const isFailed = step.status === "failed";
 
           return (
-            <div 
+            <div
               key={step.number}
               className={cn(
                 "flex gap-4 p-4 rounded-lg border transition-all",
@@ -71,11 +71,11 @@ export function SetupWizard({ steps, currentStep, className }: SetupWizardProps)
                     <h4 className="font-semibold text-sm mb-1">{step.title}</h4>
                     <p className="text-sm text-muted-foreground">{step.description}</p>
                   </div>
-                  <Badge 
+                  <Badge
                     variant={
-                      isCompleted ? "default" : 
-                      isInProgress ? "secondary" : 
-                      isFailed ? "destructive" : 
+                      isCompleted ? "default" :
+                      isInProgress ? "secondary" :
+                      isFailed ? "destructive" :
                       "outline"
                     }
                     className={cn(

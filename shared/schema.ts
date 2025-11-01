@@ -136,18 +136,18 @@ export type ToolDefinition = z.infer<typeof toolDefinitionSchema>;
 
 // ANP Agent Description
 export const anpAgentDescriptionSchema = z.object({
-  did: z.string(),
-  name: z.string(),
-  description: z.string(),
-  version: z.string(),
-  capabilities: z.array(z.string()),
-  endpoints: z.record(z.string()),
-  publicKey: z.string().optional(),
+  did: z.string().describe("Decentralized Identifier (DID) of the agent"),
+  name: z.string().describe("Name of the agent"),
+  description: z.string().describe("Description of the agent"),
+  version: z.string().describe("Version of the agent"),
+  capabilities: z.array(z.string()).describe("List of capabilities the agent provides"),
+  endpoints: z.record(z.string()).describe("API endpoints provided by the agent"),
+  publicKey: z.string().optional().describe("Public key of the agent for verification"),
   // ANP-3x Web3 Extensions
   walletInfo: z.object({
-    address: z.string(),
-    networks: z.array(z.string()),
-    supportedTokens: z.array(z.string()),
+    address: z.string().describe("Wallet address managed by the agent"),
+    networks: z.array(z.string()).describe("Supported blockchain networks"),
+    supportedTokens: z.array(z.string()).describe("Supported token symbols or addresses"),
   }).optional(),
   extensions: z.array(z.string()).optional(), // ANP-3x extension identifiers
 });

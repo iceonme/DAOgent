@@ -4,6 +4,7 @@ import { walletExtension, capabilitiesManager, ANP3X_EXTENSIONS } from "./anp-3x
 // ANP Protocol Integration
 // Based on Agent Network Protocol (ANP) for decentralized agent identity and communication
 // Extended with ANP-3x for Web3 capabilities
+// Note: This file is now DEPRECATED - use ANP3xAgent class instead
 
 export class ANPProtocol {
   private agentDID: string;
@@ -14,7 +15,7 @@ export class ANPProtocol {
     // Generate DID-WBA (Decentralized Identifier - Web-Based Authentication)
     // Format: did:wba:<domain>:<path>
     const domain = process.env.REPLIT_DOMAINS?.split(',')[0] || "daogent.replit.app";
-    this.agentDID = `did:wba:${domain}:agent`;
+    this.agentDID = `did:wba:${domain}:daogent`;
 
     // Create Agent Description Document (JSON-LD format)
     // Note: walletInfo will be populated lazily when needed

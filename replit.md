@@ -294,3 +294,15 @@ Each specialized Agent is designed for future independence:
 - ✅ System validated and architect-approved, production-ready
 
 **Impact**: Foundation established for adding specialized agents (Treasury, Safe, Governance) with independent wallets and RPC endpoints
+
+### Environment Variable Configuration
+- Updated documentation for environment variable usage.
+- Added `COORDINATOR_AGENT_PRIVATE_KEY` with a note about its deprecated naming.
+
+**生产环境 (推荐)**:
+- 使用 HSM (Hardware Security Module)
+- AWS KMS / Google Cloud KMS
+- 或链上加密存储 (TSS)
+
+**环境变量**:
+- `COORDINATOR_AGENT_PRIVATE_KEY` - DAOgent 私钥 (已废弃的命名,保留以兼容现有部署)

@@ -1,9 +1,14 @@
 import { ethers } from "ethers";
 
-/**
- * Agent Wallet Manager
- * Manages the single master Agent wallet used across all DAOs
- */
+// DEPRECATED: Global Agent Wallet (Singleton Pattern)
+// This file is now DEPRECATED - use ANP3xAgent class instead
+// Each Agent now has its own isolated wallet managed by ANP3xAgent
+//
+// Legacy usage: This wallet was used by the agent to:
+// 1. Deploy contracts (Safe multisig, ERC20 tokens)
+// 2. Sign transactions on behalf of the DAO
+// 3. Interact with blockchain
+
 class AgentWalletManager {
   private wallet: ethers.HDNodeWallet | ethers.Wallet | null = null;
   private isInitialized = false;
@@ -40,14 +45,14 @@ class AgentWalletManager {
       const newWallet = ethers.Wallet.createRandom();
       this.wallet = newWallet;
       this.isInitialized = true;
-      
+
       console.warn("⚠️  AGENT_MASTER_PRIVATE_KEY not found in environment");
       console.warn("⚠️  Generated new Agent wallet");
       console.warn(`⚠️  Address: ${newWallet.address}`);
       console.warn("⚠️  Please add the following to Replit Secrets:");
       console.warn(`⚠️  Key: AGENT_MASTER_PRIVATE_KEY`);
       console.warn(`⚠️  Value: ${newWallet.privateKey}`);
-      
+
       return { 
         address: newWallet.address, 
         needsSecret: true,

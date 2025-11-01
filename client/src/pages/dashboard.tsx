@@ -1,4 +1,4 @@
-import { Wallet, Users, FileText, TrendingUp, Unplug, CheckCircle2 } from "lucide-react";
+import { Wallet, Users, FileText, TrendingUp, Unplug, CheckCircle2, Copy } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import React from "react";
@@ -185,7 +185,7 @@ export default function Dashboard() {
     try {
       console.log('[Connect Wallet] Requesting permissions to show account selector...');
       const ethProvider = new ethers.BrowserProvider(window.ethereum);
-      
+
       // Request permissions to force MetaMask to show account selector
       try {
         await window.ethereum.request({
@@ -204,7 +204,7 @@ export default function Dashboard() {
         // For other errors, continue with normal flow
         console.log('[Connect Wallet] Permission request failed, continuing with eth_requestAccounts:', permError.message);
       }
-      
+
       // Now get the selected accounts
       const accounts = await ethProvider.send("eth_requestAccounts", []);
 
@@ -603,7 +603,7 @@ export default function Dashboard() {
       }
 
       const message = "请为用户部署DAO代币";
-      
+
       toast({
         title: "正在发送请求",
         description: "Agent将引导您完成代币部署..."
@@ -634,7 +634,7 @@ export default function Dashboard() {
 
       // Send message to Agent to initiate transfer request
       const message = `请为Agent账户 ${dao.agentWalletAddress} 转账 0.001 ETH`;
-      
+
       toast({
         title: "正在发送请求",
         description: "Agent正在为您生成转账签名请求..."
@@ -766,7 +766,7 @@ export default function Dashboard() {
           </div>
         </div>
       )}
-      
+
       {/* DAO Initialization Celebration Effect */}
       {showCelebration && !showTokenDeployed && (
         <div className="fixed inset-0 pointer-events-none z-50 flex items-center justify-center">
@@ -847,7 +847,7 @@ export default function Dashboard() {
                     运行中
                   </Badge>
                 </div>
-                
+
                 <div className="grid gap-4 md:grid-cols-3 pt-4 border-t">
                   <div>
                     <p className="text-xs text-muted-foreground mb-1">Safe 多签地址</p>
@@ -868,7 +868,7 @@ export default function Dashboard() {
                       </Button>
                     </div>
                   </div>
-                  
+
                   <div>
                     <p className="text-xs text-muted-foreground mb-1">代币合约</p>
                     <div className="flex items-center gap-2">
@@ -888,7 +888,7 @@ export default function Dashboard() {
                       </Button>
                     </div>
                   </div>
-                  
+
                   <div>
                     <p className="text-xs text-muted-foreground mb-1">代币信息</p>
                     <p className="text-sm font-medium">

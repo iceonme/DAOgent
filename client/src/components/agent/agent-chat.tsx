@@ -62,7 +62,7 @@ export function AgentChat({ messages, onSendMessage, isLoading = false, agentSta
             <Bot className="h-5 w-5 text-primary-foreground" />
           </div>
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-sm" data-testid="text-agent-title">AI Agent 助手</h3>
+            <h3 className="font-semibold text-sm" data-testid="text-agent-title">DAOgent AI 助手</h3>
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <div className={cn(
                 "h-2 w-2 rounded-full",
@@ -85,8 +85,8 @@ export function AgentChat({ messages, onSendMessage, isLoading = false, agentSta
             {messages.length === 0 ? (
               <div className="text-center py-12">
                 <Bot className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-sm font-medium mb-2">开始与AI Agent对话</p>
-                <p className="text-xs text-muted-foreground">我可以帮您管理DAO、部署合约、创建提案等</p>
+                <p className="text-sm font-medium mb-2">开始与 DAOgent 对话</p>
+                <p className="text-xs text-muted-foreground">我是您的 DAO 专属 AI 助手,可以帮您管理 DAO、部署合约、创建提案等</p>
                 <div className="mt-6 space-y-2">
                   <p className="text-xs text-muted-foreground">试试问我：</p>
                   <div className="flex flex-wrap gap-2 justify-center">
