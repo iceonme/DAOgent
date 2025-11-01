@@ -86,6 +86,12 @@ function AppContent() {
     initializeDao();
   }, []); // Remove toast dependency to prevent re-running
 
+  // Load DAO data to get DAO name
+  const { data: dao } = useQuery<{ id: string; name: string; agentWalletAddress?: string }>({
+    queryKey: ["/api/dao", daoId],
+    enabled: !!daoId,
+  });
+
   // Load chat history
   const { data: chatHistory } = useQuery({
     queryKey: ["/api/chat/history", daoId],
@@ -341,7 +347,7 @@ function AppContent() {
     <SidebarProvider style={sidebarStyle as React.CSSProperties}>
       <div className="flex h-screen w-full">
         <AppSidebar 
-          daoName="DAOgent" 
+          daoName={dao?.name || "DAOgent"} 
           agentStatus={isConnected ? agentStatus : "offline"}
           pendingActions={0}
         />
