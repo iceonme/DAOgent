@@ -15,16 +15,14 @@ import "./lib/agent-tools";
 // WebSocket client management
 const wsClients = new Map<string, Set<WebSocket>>();
 
-// Function to get the DAOgent instance based on daoId from the current request context
-// This is a placeholder and would typically involve looking up the daoId from the request
-// or a global context. For now, we'll assume a default or dynamically determined instance.
-// In a real-world scenario, you'd likely pass the daoId to this function and use it to
-// retrieve the correct agent instance.
+/**
+ * Get the DAOgent instance for this service
+ * 
+ * Note: In our architecture, one service instance = one DAO = one DAOgent
+ * The daoId parameter is kept for future compatibility but is not used for instance selection
+ * since there is always exactly one DAOgent per deployment.
+ */
 function getDAOgentInstance(daoId?: string): typeof marsDAOgent {
-  // Placeholder: In a real application, you would dynamically select the DAOgent
-  // instance based on the daoId. For now, we'll return the default marsDAOgent.
-  // This needs to be integrated with how daoId is available in these contexts.
-  console.warn("getDAOgentInstance called without a clear mechanism to determine daoId. Using default marsDAOgent.");
   return marsDAOgent;
 }
 
